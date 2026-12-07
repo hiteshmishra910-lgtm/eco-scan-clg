@@ -19,8 +19,15 @@ import "./App.css";
 
 function formatDate(timestamp) {
   if (!timestamp) return "Just now";
-  const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
-  if (Number.isNaN(date.getTime())) return "Date unavailable";
+
+  const date = timestamp.toDate
+    ? timestamp.toDate()
+    : new Date(timestamp);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Date unavailable";
+  }
+
   return date.toLocaleString("en-IN", {
     dateStyle: "medium",
     timeStyle: "short"
@@ -206,7 +213,11 @@ function App() {
     async function checkCollectorRole() {
       if (!currentUser || selectedRole !== "collector") {
         setIsCollector(false);
-        if (selectedRole !== "admin") setCheckingRole(false);
+
+        if (selectedRole !== "admin") {
+          setCheckingRole(false);
+        }
+
         return;
       }
 
@@ -218,16 +229,25 @@ function App() {
         const response = await fetch(
           "http://localhost:5000/api/collector/pending",
           {
-            headers: { Authorization: `Bearer ${token}` }
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
           }
         );
 
-        if (!cancelled) setIsCollector(response.ok);
+        if (!cancelled) {
+          setIsCollector(response.ok);
+        }
       } catch (error) {
         console.error("Collector authorization failed:", error);
-        if (!cancelled) setIsCollector(false);
+
+        if (!cancelled) {
+          setIsCollector(false);
+        }
       } finally {
-        if (!cancelled) setCheckingRole(false);
+        if (!cancelled) {
+          setCheckingRole(false);
+        }
       }
     }
 
@@ -245,7 +265,11 @@ function App() {
     async function checkAdminRole() {
       if (!currentUser || selectedRole !== "admin") {
         setIsAdmin(false);
-        if (selectedRole !== "collector") setCheckingRole(false);
+
+        if (selectedRole !== "collector") {
+          setCheckingRole(false);
+        }
+
         return;
       }
 
@@ -257,22 +281,33 @@ function App() {
         const response = await fetch(
           "http://localhost:5000/api/admin/dashboard",
           {
-            headers: { Authorization: `Bearer ${token}` }
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
           }
         );
 
         const data = await response.json();
 
         if (!response.ok || !data.success) {
-          throw new Error(data.message || "Admin authorization failed.");
+          throw new Error(
+            data.message || "Admin authorization failed."
+          );
         }
 
-        if (!cancelled) setIsAdmin(true);
+        if (!cancelled) {
+          setIsAdmin(true);
+        }
       } catch (error) {
         console.error("Admin authorization failed:", error);
-        if (!cancelled) setIsAdmin(false);
+
+        if (!cancelled) {
+          setIsAdmin(false);
+        }
       } finally {
-        if (!cancelled) setCheckingRole(false);
+        if (!cancelled) {
+          setCheckingRole(false);
+        }
       }
     }
 
@@ -285,15 +320,28 @@ function App() {
 
   // Listen to Resident scan history
   useEffect(() => {
-    if (!currentUser?.uid || selectedRole !== "resident" || checkingRole) {
+    if (
+      !currentUser?.uid ||
+      selectedRole !== "resident" ||
+      checkingRole
+    ) {
       return;
     }
 
     setHistoryLoading(true);
     setHistoryError("");
 
-    const scansRef = collection(db, "users", currentUser.uid, "scans");
-    const scansQuery = query(scansRef, orderBy("createdAt", "desc"));
+    const scansRef = collection(
+      db,
+      "users",
+      currentUser.uid,
+      "scans"
+    );
+
+    const scansQuery = query(
+      scansRef,
+      orderBy("createdAt", "desc")
+    );
 
     const unsubscribe = onSnapshot(
       scansQuery,
@@ -309,7 +357,11 @@ function App() {
       },
       (error) => {
         console.error("Scan history error:", error);
-        setHistoryError("Unable to load scan history.");
+
+        setHistoryError(
+          error.message || "Unable to load scan history."
+        );
+
         setHistoryLoading(false);
       }
     );
@@ -339,19 +391,25 @@ function App() {
         const response = await fetch(
           "http://localhost:5000/api/leaderboard",
           {
-            headers: { Authorization: `Bearer ${token}` }
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
           }
         );
 
         const data = await response.json();
 
         if (!response.ok || !data.success) {
-          throw new Error(data.message || "Unable to load leaderboard.");
+          throw new Error(
+            data.message || "Unable to load leaderboard."
+          );
         }
 
         if (!cancelled) {
           setLeaderboard(
-            Array.isArray(data.leaderboard) ? data.leaderboard : []
+            Array.isArray(data.leaderboard)
+              ? data.leaderboard
+              : []
           );
         }
       } catch (error) {
@@ -363,7 +421,9 @@ function App() {
           );
         }
       } finally {
-        if (!cancelled) setLeaderboardLoading(false);
+        if (!cancelled) {
+          setLeaderboardLoading(false);
+        }
       }
     }
 
@@ -382,10 +442,13 @@ function App() {
   // Revoke old preview URL
   useEffect(() => {
     return () => {
-      if (preview) URL.revokeObjectURL(preview);
+      if (preview) {
+        URL.revokeObjectURL(preview);
+      }
     };
   }, [preview]);
 
+  // Verified scans and reward points
   const verifiedScans = scanHistory.filter(
     (scan) => scan.status === "verified"
   );
@@ -431,7 +494,10 @@ function App() {
     }
 
     setPreview((oldPreview) => {
-      if (oldPreview) URL.revokeObjectURL(oldPreview);
+      if (oldPreview) {
+        URL.revokeObjectURL(oldPreview);
+      }
+
       return URL.createObjectURL(file);
     });
 
@@ -444,7 +510,9 @@ function App() {
 
   // Remove selected image
   const handleRemoveImage = () => {
-    if (preview) URL.revokeObjectURL(preview);
+    if (preview) {
+      URL.revokeObjectURL(preview);
+    }
 
     setPreview("");
     setSelectedImage(null);
@@ -457,7 +525,9 @@ function App() {
   // AI detection and Firestore submission
   const handleScan = async () => {
     if (!selectedImage || !currentUser?.uid) {
-      setScanError("Please capture or upload a waste image first.");
+      setScanError(
+        "Please capture or upload a waste image first."
+      );
       return;
     }
 
@@ -482,7 +552,9 @@ function App() {
       const data = await response.json();
 
       if (!response.ok || !data.success || !data.result) {
-        throw new Error(data.message || "Waste detection failed.");
+        throw new Error(
+          data.message || "Waste detection failed."
+        );
       }
 
       const result = data.result;
@@ -503,13 +575,17 @@ function App() {
         setScanSaved(true);
       } catch (saveError) {
         console.error("Firestore save error:", saveError);
+
         setScanSaveError(
           "AI detected the waste, but the scan could not be saved."
         );
       }
     } catch (error) {
       console.error("Waste scanning error:", error);
-      setScanError(error.message || "Unable to connect to AI service.");
+
+      setScanError(
+        error.message || "Unable to connect to AI service."
+      );
     } finally {
       setScanning(false);
     }
@@ -525,7 +601,11 @@ function App() {
   ];
 
   if (checkingAuth) {
-    return <div style={{ padding: 40 }}>Loading EcoScan...</div>;
+    return (
+      <div style={{ padding: 40 }}>
+        Loading EcoScan...
+      </div>
+    );
   }
 
   if (!currentUser) {
@@ -553,7 +633,9 @@ function App() {
   }
 
   if (selectedRole === "collector") {
-    if (isCollector) return <CollectorDashboard />;
+    if (isCollector) {
+      return <CollectorDashboard />;
+    }
 
     return (
       <div style={accessStyle}>
@@ -616,7 +698,11 @@ function App() {
           {menu.map((item) => (
             <button
               key={item}
-              className={active === item ? "nav-item selected" : "nav-item"}
+              className={
+                active === item
+                  ? "nav-item selected"
+                  : "nav-item"
+              }
               onClick={() => setActive(item)}
             >
               <span>
@@ -635,8 +721,11 @@ function App() {
           <div className="eco-tip">
             <span>🌱</span>
             <h4>Go Green!</h4>
-            <p>Small actions today create a cleaner tomorrow.</p>
+            <p>
+              Small actions today create a cleaner tomorrow.
+            </p>
           </div>
+
           <p className="version">EcoScan v1.0.0</p>
         </div>
       </aside>
@@ -652,10 +741,17 @@ function App() {
             <div className="avatar">
               {(currentUser.displayName || currentUser.email || "R")[0].toUpperCase()}
             </div>
+
             <div>
-              <strong>{currentUser.displayName || "Resident"}</strong>
+              <strong>
+                {currentUser.displayName || "Resident"}
+              </strong>
+
               <small>{currentUser.email}</small>
-              <button onClick={handleLogout}>Logout</button>
+
+              <button onClick={handleLogout}>
+                Logout
+              </button>
             </div>
           </div>
         </header>
@@ -665,12 +761,17 @@ function App() {
           <>
             <section className="welcome">
               <div>
-                <span className="tag">♻ ECO FRIENDLY LIVING</span>
+                <span className="tag">
+                  ♻ ECO FRIENDLY LIVING
+                </span>
+
                 <h1>Make Every Waste Count.</h1>
+
                 <p>
                   Manage your waste, track collections and contribute
                   towards a cleaner planet.
                 </p>
+
                 <button
                   className="primary-btn"
                   onClick={() => setActive("AI Waste Scanner")}
@@ -678,6 +779,7 @@ function App() {
                   Start AI Waste Scan →
                 </button>
               </div>
+
               <div className="welcome-icon">🌍</div>
             </section>
 
@@ -688,18 +790,21 @@ function App() {
                 <h2>{scanHistory.length}</h2>
                 <small>AI scan records submitted</small>
               </div>
+
               <div className="stat-card">
                 <span>🚛</span>
                 <p>Collections Completed</p>
                 <h2>{verifiedScans.length}</h2>
                 <small>Collector-verified records</small>
               </div>
+
               <div className="stat-card">
                 <span>⭐</span>
                 <p>Reward Points</p>
                 <h2>{totalPoints}</h2>
                 <small>Points from verified records</small>
               </div>
+
               <div className="stat-card">
                 <span>🌱</span>
                 <p>Eco Score</p>
@@ -715,14 +820,18 @@ function App() {
                     <h3>AI Waste Scanner</h3>
                     <p>Identify and classify your waste.</p>
                   </div>
+
                   <span className="ai-badge">AI POWERED</span>
                 </div>
+
                 <div className="scanner">
                   <div className="scan-icon">📷</div>
                   <h3>Smart Waste Detection</h3>
+
                   <p>
                     Scan or upload a waste image to identify its category using AI.
                   </p>
+
                   <button
                     className="primary-btn"
                     onClick={() => setActive("AI Waste Scanner")}
@@ -739,6 +848,7 @@ function App() {
                     <p>Supported waste categories</p>
                   </div>
                 </div>
+
                 {[
                   ["🥬 Wet Waste", "Organic"],
                   ["📄 Dry Waste", "Recyclable"],
@@ -747,7 +857,8 @@ function App() {
                   ["📦 Paper", "Recyclable"]
                 ].map(([name, type]) => (
                   <div className="category" key={name}>
-                    <span>{name}</span><b>{type}</b>
+                    <span>{name}</span>
+                    <b>{type}</b>
                   </div>
                 ))}
               </div>
@@ -762,9 +873,13 @@ function App() {
               </div>
 
               {historyLoading ? (
-                <div className="empty-state"><p>Loading your activity...</p></div>
+                <div className="empty-state">
+                  <p>Loading your activity...</p>
+                </div>
               ) : historyError ? (
-                <div className="empty-state"><p>{historyError}</p></div>
+                <div className="empty-state">
+                  <p>{historyError}</p>
+                </div>
               ) : scanHistory.length === 0 ? (
                 <div className="empty-state">
                   <div>📋</div>
@@ -784,6 +899,7 @@ function App() {
                           {formatDate(scan.createdAt)}
                         </small>
                       </div>
+
                       <b>
                         {scan.status === "verified"
                           ? "Verified"
@@ -803,8 +919,11 @@ function App() {
             <div className="panel-heading">
               <div>
                 <h2>♻ Smart AI Waste Scanner</h2>
-                <p>Upload or capture a waste image for AI classification.</p>
+                <p>
+                  Upload or capture a waste image for AI classification.
+                </p>
               </div>
+
               <span className="ai-badge">GEMINI AI</span>
             </div>
 
@@ -813,7 +932,9 @@ function App() {
                 <div className="scanner-placeholder">
                   <div className="scan-icon">📷</div>
                   <h3>Upload Waste Image</h3>
-                  <p>Take a photo or select an image from your device.</p>
+                  <p>
+                    Take a photo or select an image from your device.
+                  </p>
                 </div>
               ) : (
                 <div className="scanner-preview">
@@ -907,11 +1028,15 @@ function App() {
                 onClick={handleScan}
                 disabled={!selectedImage || scanning || cameraOpen}
               >
-                {scanning ? "Analysing and saving..." : "🔍 Detect Waste"}
+                {scanning
+                  ? "Analysing and saving..."
+                  : "🔍 Detect Waste"}
               </button>
 
               {scanError && (
-                <p className="scanner-error" role="alert">{scanError}</p>
+                <p className="scanner-error" role="alert">
+                  {scanError}
+                </p>
               )}
 
               {scanResult && (
@@ -941,15 +1066,26 @@ function App() {
         {active === "My Collections" && (
           <section className="panel page-panel">
             <h2>My Collections</h2>
-            <p>Only collections verified by a collector are shown here.</p>
+            <p>
+              Only collections verified by a collector are shown here.
+            </p>
 
             {historyLoading ? (
-              <div className="empty-state"><p>Loading collections...</p></div>
+              <div className="empty-state">
+                <p>Loading collections...</p>
+              </div>
+            ) : historyError ? (
+              <div className="empty-state">
+                <h3>Unable to Load Collections</h3>
+                <p>{historyError}</p>
+              </div>
             ) : verifiedScans.length === 0 ? (
               <div className="empty-state">
                 <div>🚛</div>
                 <h3>No Verified Collections Yet</h3>
-                <p>Your records will appear here after collector verification.</p>
+                <p>
+                  Your records will appear here after collector verification.
+                </p>
               </div>
             ) : (
               <div className="scan-history-list">
@@ -961,6 +1097,7 @@ function App() {
                         {formatDate(scan.createdAt)}
                       </small>
                     </div>
+
                     <b>Verified</b>
                   </div>
                 ))}
@@ -973,6 +1110,7 @@ function App() {
         {active === "Rewards" && (
           <section className="panel page-panel">
             <h2>My Rewards</h2>
+
             <div className="stat-card">
               <span>⭐</span>
               <p>Total Verified Reward Points</p>
@@ -984,12 +1122,21 @@ function App() {
             </p>
 
             {historyLoading ? (
-              <div className="empty-state"><p>Loading rewards...</p></div>
+              <div className="empty-state">
+                <p>Loading rewards...</p>
+              </div>
+            ) : historyError ? (
+              <div className="empty-state">
+                <h3>Unable to Load Rewards</h3>
+                <p>{historyError}</p>
+              </div>
             ) : verifiedScans.length === 0 ? (
               <div className="empty-state">
                 <div>⭐</div>
                 <h3>No Rewards Yet</h3>
-                <p>Earn reward points through verified waste collection activities.</p>
+                <p>
+                  Earn reward points through verified waste collection activities.
+                </p>
               </div>
             ) : (
               <div className="scan-history-list">
@@ -1001,6 +1148,7 @@ function App() {
                         {formatDate(scan.createdAt)}
                       </small>
                     </div>
+
                     <b>+{Number(scan.points) || 0} points</b>
                   </div>
                 ))}
@@ -1023,7 +1171,9 @@ function App() {
 
               <button
                 className="primary-btn"
-                onClick={() => setLeaderboardRefresh((value) => value + 1)}
+                onClick={() =>
+                  setLeaderboardRefresh((value) => value + 1)
+                }
                 disabled={leaderboardLoading}
               >
                 {leaderboardLoading ? "Loading..." : "↻ Refresh"}
@@ -1041,9 +1191,12 @@ function App() {
                 <div>⚠️</div>
                 <h3>Unable to Load Leaderboard</h3>
                 <p>{leaderboardError}</p>
+
                 <button
                   className="primary-btn"
-                  onClick={() => setLeaderboardRefresh((value) => value + 1)}
+                  onClick={() =>
+                    setLeaderboardRefresh((value) => value + 1)
+                  }
                 >
                   Try Again
                 </button>
@@ -1065,18 +1218,21 @@ function App() {
                     <p>Participants</p>
                     <h2>{leaderboard.length}</h2>
                   </div>
+
                   <div className="leaderboard-summary-card">
                     <span>⭐</span>
                     <p>Top Points</p>
                     <h2>{leaderboard[0]?.totalPoints || 0}</h2>
                   </div>
+
                   <div className="leaderboard-summary-card">
                     <span>🚛</span>
                     <p>Verified Collections</p>
                     <h2>
                       {leaderboard.reduce(
                         (total, resident) =>
-                          total + (Number(resident.verifiedCollections) || 0),
+                          total +
+                          (Number(resident.verifiedCollections) || 0),
                         0
                       )}
                     </h2>
@@ -1095,17 +1251,27 @@ function App() {
                       key={resident.rank}
                     >
                       <div className="podium-medal">
-                        {resident.rank === 1 ? "🥇" :
-                          resident.rank === 2 ? "🥈" : "🥉"}
+                        {resident.rank === 1
+                          ? "🥇"
+                          : resident.rank === 2
+                            ? "🥈"
+                            : "🥉"}
                       </div>
+
                       <div className="podium-avatar">
-                        {(resident.residentName || "R").charAt(0).toUpperCase()}
+                        {(resident.residentName || "R")
+                          .charAt(0)
+                          .toUpperCase()}
                       </div>
+
                       <h3>{resident.residentName}</h3>
+
                       <span className="podium-rank-label">
                         Rank #{resident.rank}
                       </span>
+
                       <h2>{resident.totalPoints} pts</h2>
+
                       <p>
                         {resident.verifiedCollections} verified
                         {resident.verifiedCollections === 1
@@ -1131,6 +1297,7 @@ function App() {
                         <th>Total Points</th>
                       </tr>
                     </thead>
+
                     <tbody>
                       {leaderboard.map((resident) => (
                         <tr key={resident.rank}>
@@ -1141,15 +1308,21 @@ function App() {
                                 : `#${resident.rank}`}
                             </strong>
                           </td>
+
                           <td>
                             <div className="leaderboard-resident">
                               <div className="leaderboard-small-avatar">
-                                {(resident.residentName || "R").charAt(0).toUpperCase()}
+                                {(resident.residentName || "R")
+                                  .charAt(0)
+                                  .toUpperCase()}
                               </div>
+
                               <strong>{resident.residentName}</strong>
                             </div>
                           </td>
+
                           <td>{resident.verifiedCollections}</td>
+
                           <td>
                             <strong className="leaderboard-points">
                               ⭐ {resident.totalPoints}
