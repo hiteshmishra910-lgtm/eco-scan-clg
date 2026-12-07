@@ -237,11 +237,6 @@ app.get("/api/firebase-admin-health", (req, res) => {
 // AI WASTE CLASSIFICATION
 // ----------------------------------
 
-
-// ----------------------------------
-// AI WASTE CLASSIFICATION
-// ----------------------------------
-
 app.post(
   "/api/classify-waste",
   upload.single("image"),
@@ -408,7 +403,6 @@ Return only JSON:
     }
   }
 );
-
 
 // ----------------------------------
 // COLLECTOR: PENDING REQUESTS
@@ -690,6 +684,12 @@ app.get("/api/leaderboard", async (req, res) => {
 
     const residentMap = new Map();
 
+    let verifiedCount = 0;
+    let validPathCount = 0;
+    let excludedAdminCount = 0;
+    let excludedCollectorCount = 0;
+    let invalidPathCount = 0;
+
     for (const doc of snapshot.docs) {
       const scan = doc.data();
 
@@ -697,21 +697,41 @@ app.get("/api/leaderboard", async (req, res) => {
         continue;
       }
 
+      verifiedCount++;
+
       const residentRef = doc.ref.parent.parent;
 
       if (
         !residentRef ||
+        !residentRef.parent ||
         residentRef.parent.id !== "users"
       ) {
+        invalidPathCount++;
+        console.log("INVALID SCAN PATH:", doc.ref.path);
         continue;
       }
 
+      validPathCount++;
+
       const uid = residentRef.id;
 
-      if (
-        uid === adminUID ||
-        collectorUIDs.includes(uid)
-      ) {
+      const isAdmin = uid === adminUID;
+      const isCollector = collectorUIDs.includes(uid);
+
+      console.log("LEADERBOARD SCAN CHECK:", {
+        scanPath: doc.ref.path,
+        isAdmin,
+        isCollector,
+        hasPoints: Number(scan.points) > 0
+      });
+
+      if (isAdmin) {
+        excludedAdminCount++;
+        continue;
+      }
+
+      if (isCollector) {
+        excludedCollectorCount++;
         continue;
       }
 
@@ -732,7 +752,17 @@ app.get("/api/leaderboard", async (req, res) => {
       stats.verifiedCollections += 1;
     }
 
-    console.log("Verified resident count:", residentMap.size);
+    console.log("LEADERBOARD DEBUG:", {
+      totalScans: snapshot.size,
+      verifiedScans: verifiedCount,
+      validResidentScans: validPathCount,
+      excludedAdminScans: excludedAdminCount,
+      excludedCollectorScans: excludedCollectorCount,
+      invalidPathScans: invalidPathCount,
+      residentMapCount: residentMap.size,
+      adminCollectorSame:
+        adminUID !== "" && collectorUIDs.includes(adminUID)
+    });
 
     const residents = await Promise.all(
       Array.from(residentMap.entries()).map(
@@ -788,6 +818,7 @@ app.get("/api/leaderboard", async (req, res) => {
         ...resident
       }));
 
+    console.log("Verified resident count:", residentMap.size);
     console.log("FINAL LEADERBOARD COUNT:", leaderboard.length);
     console.log("FINAL LEADERBOARD DATA:", leaderboard);
 
