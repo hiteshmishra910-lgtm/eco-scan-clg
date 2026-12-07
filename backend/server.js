@@ -237,6 +237,11 @@ app.get("/api/firebase-admin-health", (req, res) => {
 // AI WASTE CLASSIFICATION
 // ----------------------------------
 
+
+// ----------------------------------
+// AI WASTE CLASSIFICATION
+// ----------------------------------
+
 app.post(
   "/api/classify-waste",
   upload.single("image"),
@@ -264,16 +269,8 @@ app.post(
         apiKey: process.env.GEMINI_API_KEY
       });
 
-      const response = await ai.models.generateContent({
-        model: "gemini-3.8-flash",
-        contents: [
-          {
-            inlineData: {
-              mimeType: req.file.mimetype,
-              data: req.file.buffer.toString("base64")
-            }
-          },
-          `Analyze this image for household waste classification.
+      const prompt = `
+Analyze this image for household waste classification.
 
 Choose exactly one category:
 Wet Waste, Dry Waste, Plastic, Metal, Paper, Unclear.
@@ -289,13 +286,73 @@ Return only JSON:
 {
   "category": "Plastic",
   "description": "Short explanation"
-}`
-        ],
-        config: {
-          responseMimeType: "application/json",
-          temperature: 0.1
+}`;
+
+      const models = [
+        "gemini-3.8-flash",
+        "gemini-3.5-flash-lite"
+      ];
+
+      let response = null;
+      let lastError = null;
+      let successfulModel = "";
+
+      for (const model of models) {
+        try {
+          console.log("Trying waste classification model:", model);
+
+          response = await ai.models.generateContent({
+            model,
+            contents: [
+              {
+                inlineData: {
+                  mimeType: req.file.mimetype,
+                  data: req.file.buffer.toString("base64")
+                }
+              },
+              prompt
+            ],
+            config: {
+              responseMimeType: "application/json",
+              temperature: 0.1
+            }
+          });
+
+          successfulModel = model;
+          break;
+
+        } catch (error) {
+          lastError = error;
+
+          const errorText = [
+            error.message,
+            error.status,
+            error.code
+          ].join(" ").toLowerCase();
+
+          const temporaryError =
+            errorText.includes("503") ||
+            errorText.includes("429") ||
+            errorText.includes("unavailable") ||
+            errorText.includes("overloaded") ||
+            errorText.includes("high demand");
+
+          console.error(
+            `Model ${model} failed:`,
+            error.message
+          );
+
+          if (!temporaryError) {
+            throw error;
+          }
+
+          console.log("Temporary model issue. Trying fallback...");
         }
-      });
+      }
+
+      if (!response) {
+        throw lastError || new Error("All AI models are unavailable.");
+      }
 
       if (!response.text) {
         throw new Error("AI returned an empty response.");
@@ -316,6 +373,8 @@ Return only JSON:
         throw new Error("Invalid AI category.");
       }
 
+      console.log("Waste classification successful:", successfulModel);
+
       return res.json({
         success: true,
         result: {
@@ -323,20 +382,33 @@ Return only JSON:
           description: result.description || "Waste image analyzed."
         },
         performance: {
-          totalTimeMs: Date.now() - started
+          totalTimeMs: Date.now() - started,
+          model: successfulModel
         }
       });
 
     } catch (error) {
       console.error("Classification error:", error.message);
 
-      res.status(500).json({
+      const errorText = String(error.message || "").toLowerCase();
+
+      const unavailable =
+        errorText.includes("503") ||
+        errorText.includes("429") ||
+        errorText.includes("unavailable") ||
+        errorText.includes("high demand") ||
+        errorText.includes("overloaded");
+
+      return res.status(unavailable ? 503 : 500).json({
         success: false,
-        message: "Waste classification failed. Please try again."
+        message: unavailable
+          ? "AI service is temporarily busy. Please try again shortly."
+          : "Waste classification failed. Please try again."
       });
     }
   }
 );
+
 
 // ----------------------------------
 // COLLECTOR: PENDING REQUESTS
