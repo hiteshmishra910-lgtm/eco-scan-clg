@@ -7,6 +7,7 @@ import {
   serverTimestamp
 } from "firebase/firestore";
 import { updateProfile } from "firebase/auth";
+import { QRCodeSVG } from "qrcode.react";
 import { db } from "./firebase";
 import "./ResidentProfile.css";
 
@@ -132,6 +133,61 @@ function ResidentProfile({ currentUser }) {
           <p>Keep your personal information up to date.</p>
         </div>
         <div className="edit-profile-icon">🌿</div>
+      </div>
+
+      {/* Resident QR Code */}
+      <div
+        style={{
+          background: "#ffffff",
+          borderRadius: "18px",
+          padding: "25px",
+          margin: "22px 0",
+          boxShadow: "0 4px 18px rgba(0,0,0,0.07)",
+          textAlign: "center"
+        }}
+      >
+        <h2 style={{ color: "#176b45", marginBottom: "8px" }}>
+          My Resident QR Code
+        </h2>
+
+        <p style={{ color: "#666", marginBottom: "20px" }}>
+          Show this QR code to the EcoScan Collector for resident identification.
+        </p>
+
+        <div
+          style={{
+            display: "inline-block",
+            padding: "16px",
+            background: "#ffffff",
+            border: "1px solid #e5e5e5",
+            borderRadius: "12px"
+          }}
+        >
+          <QRCodeSVG
+            value={currentUser.uid}
+            size={190}
+            level="H"
+            includeMargin={true}
+          />
+        </div>
+
+        <p style={{ marginTop: "18px", fontWeight: "600", color: "#176b45" }}>
+          {formData.name || currentUser.displayName || "Resident"}
+        </p>
+
+        <p
+          style={{
+            color: "#777",
+            fontSize: "12px",
+            overflowWrap: "anywhere"
+          }}
+        >
+          Resident ID: {currentUser.uid}
+        </p>
+
+        <p style={{ color: "#888", fontSize: "12px", marginTop: "12px" }}>
+          Keep your QR code accessible during waste collection.
+        </p>
       </div>
 
       <form className="edit-profile-card" onSubmit={handleSave}>
