@@ -34,6 +34,16 @@ function formatDate(timestamp) {
   });
 }
 
+function getScanDate(timestamp) {
+  if (!timestamp) return null;
+
+  const date = timestamp.toDate
+    ? timestamp.toDate()
+    : new Date(timestamp);
+
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 function App() {
   const [active, setActive] = useState("Dashboard");
   const [currentUser, setCurrentUser] = useState(null);
@@ -458,6 +468,73 @@ function App() {
     0
   );
 
+  // Monthly Eco Report (based on scan creation date)
+  const reportNow = new Date();
+  const currentMonthStart = new Date(
+    reportNow.getFullYear(),
+    reportNow.getMonth(),
+    1
+  );
+  const nextMonthStart = new Date(
+    reportNow.getFullYear(),
+    reportNow.getMonth() + 1,
+    1
+  );
+  const previousMonthStart = new Date(
+    reportNow.getFullYear(),
+    reportNow.getMonth() - 1,
+    1
+  );
+
+  const monthlyScans = scanHistory.filter((scan) => {
+    const date = getScanDate(scan.createdAt);
+    return date && date >= currentMonthStart && date < nextMonthStart;
+  });
+
+  const previousMonthScans = scanHistory.filter((scan) => {
+    const date = getScanDate(scan.createdAt);
+    return date && date >= previousMonthStart && date < currentMonthStart;
+  });
+
+  const monthlyVerified = monthlyScans.filter(
+    (scan) => scan.status === "verified"
+  );
+
+  const monthlyPoints = monthlyVerified.reduce(
+    (total, scan) => total + (Number(scan.points) || 0),
+    0
+  );
+
+  const previousMonthVerified = previousMonthScans.filter(
+    (scan) => scan.status === "verified"
+  );
+
+  const wasteCategories = [
+    "Wet Waste",
+    "Dry Waste",
+    "Plastic",
+    "Metal",
+    "Paper",
+    "Unclear"
+  ];
+
+  const categoryBreakdown = wasteCategories.map((category) => ({
+    name: category,
+    count: monthlyScans.filter(
+      (scan) => scan.category === category
+    ).length
+  }));
+
+  const maxCategoryCount = Math.max(
+    1,
+    ...categoryBreakdown.map((item) => item.count)
+  );
+
+  const reportMonthName = reportNow.toLocaleDateString("en-IN", {
+    month: "long",
+    year: "numeric"
+  });
+
   // Logout
   const handleLogout = async () => {
     stopLiveCamera();
@@ -597,6 +674,7 @@ function App() {
     "My Collections",
     "Rewards",
     "Leaderboard",
+    "Monthly Eco Report",
     "Profile"
   ];
 
@@ -710,7 +788,8 @@ function App() {
                   item === "AI Waste Scanner" ? "⌕" :
                     item === "My Collections" ? "♧" :
                       item === "Rewards" ? "★" :
-                        item === "Leaderboard" ? "♛" : "♙"}
+                        item === "Leaderboard" ? "♛" :
+                          item === "Monthly Eco Report" ? "📊" : "♙"}
               </span>
               {item}
             </button>
@@ -1343,6 +1422,119 @@ function App() {
           </section>
         )}
 
+        {/* MONTHLY ECO REPORT */}
+        {active === "Monthly Eco Report" && (
+          <section className="panel page-panel monthly-report">
+            <div className="monthly-report-heading">
+              <div>
+                <span className="tag">♻ YOUR MONTHLY IMPACT</span>
+                <h2>Monthly Eco Report</h2>
+                <p>{reportMonthName}</p>
+              </div>
+              <div className="monthly-report-icon">📊</div>
+            </div>
+
+            {historyLoading ? (
+              <div className="empty-state">
+                <p>Preparing your monthly report...</p>
+              </div>
+            ) : historyError ? (
+              <div className="empty-state">
+                <h3>Unable to Load Report</h3>
+                <p>{historyError}</p>
+              </div>
+            ) : (
+              <>
+                <div className="monthly-report-stats">
+                  <div className="monthly-report-card">
+                    <span>🔍</span>
+                    <p>Scans This Month</p>
+                    <h2>{monthlyScans.length}</h2>
+                    <small>All submitted AI scans</small>
+                  </div>
+
+                  <div className="monthly-report-card">
+                    <span>🚛</span>
+                    <p>Verified Collections</p>
+                    <h2>{monthlyVerified.length}</h2>
+                    <small>Confirmed by a Collector</small>
+                  </div>
+
+                  <div className="monthly-report-card">
+                    <span>⭐</span>
+                    <p>Points Earned</p>
+                    <h2>{monthlyPoints}</h2>
+                    <small>From verified collections only</small>
+                  </div>
+                </div>
+
+                <div className="monthly-report-comparison">
+                  <h3>Compared with Previous Month</h3>
+                  <div className="monthly-comparison-grid">
+                    <div>
+                      <span>This month</span>
+                      <strong>{monthlyScans.length} scans</strong>
+                    </div>
+                    <div>
+                      <span>Previous month</span>
+                      <strong>{previousMonthScans.length} scans</strong>
+                    </div>
+                    <div>
+                      <span>Verified last month</span>
+                      <strong>{previousMonthVerified.length}</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="monthly-report-breakdown">
+                  <div className="panel-heading">
+                    <div>
+                      <h3>Waste Category Breakdown</h3>
+                      <p>Based on scans submitted this month</p>
+                    </div>
+                  </div>
+
+                  {monthlyScans.length === 0 ? (
+                    <div className="empty-state">
+                      <div>🌱</div>
+                      <h3>No Scans This Month</h3>
+                      <p>Your category breakdown will appear after your first scan.</p>
+                    </div>
+                  ) : (
+                    <div className="monthly-category-list">
+                      {categoryBreakdown.map((item) => (
+                        <div className="monthly-category-row" key={item.name}>
+                          <div className="monthly-category-label">
+                            <strong>{item.name}</strong>
+                            <span>{item.count}</span>
+                          </div>
+                          <div className="monthly-progress-track">
+                            <div
+                              className="monthly-progress-fill"
+                              style={{
+                                width: `${(item.count / maxCategoryCount) * 100}%`
+                              }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="monthly-report-note">
+                  <strong>🌍 Your contribution matters</strong>
+                  <p>
+                    AI scans are counted when submitted. Reward points and
+                    verified collection totals are counted only after a
+                    Collector confirms the collection.
+                  </p>
+                </div>
+              </>
+            )}
+          </section>
+        )}
+
         {/* PROFILE */}
         {active === "Profile" && (
           <ResidentProfile currentUser={currentUser} />
@@ -1379,6 +1571,151 @@ function App() {
           flex-wrap: wrap;
           gap: 12px;
           margin-top: 14px;
+        }
+
+
+        .monthly-report-heading {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 16px;
+          margin-bottom: 24px;
+        }
+
+        .monthly-report-heading h2 {
+          margin: 12px 0 5px;
+        }
+
+        .monthly-report-heading p {
+          color: #718096;
+          margin: 0;
+        }
+
+        .monthly-report-icon {
+          width: 64px;
+          height: 64px;
+          border-radius: 18px;
+          display: grid;
+          place-items: center;
+          background: #e8f5eb;
+          font-size: 32px;
+          flex-shrink: 0;
+        }
+
+        .monthly-report-stats {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 16px;
+          margin: 24px 0;
+        }
+
+        .monthly-report-card {
+          padding: 20px;
+          border: 1px solid #e3eee3;
+          border-radius: 14px;
+          background: #f8fbf8;
+        }
+
+        .monthly-report-card > span {
+          font-size: 25px;
+        }
+
+        .monthly-report-card p {
+          color: #718096;
+          margin: 10px 0 5px;
+        }
+
+        .monthly-report-card h2 {
+          color: #176b3a;
+          margin: 0 0 5px;
+        }
+
+        .monthly-report-card small {
+          color: #718096;
+        }
+
+        .monthly-report-comparison,
+        .monthly-report-breakdown,
+        .monthly-report-note {
+          margin-top: 24px;
+          padding: 20px;
+          border: 1px solid #e5eee5;
+          border-radius: 14px;
+          background: #fff;
+        }
+
+        .monthly-report-comparison h3 {
+          margin: 0 0 16px;
+        }
+
+        .monthly-comparison-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 14px;
+        }
+
+        .monthly-comparison-grid div {
+          display: flex;
+          flex-direction: column;
+          gap: 7px;
+        }
+
+        .monthly-comparison-grid span {
+          color: #718096;
+          font-size: 13px;
+        }
+
+        .monthly-comparison-grid strong {
+          color: #176b3a;
+          font-size: 17px;
+        }
+
+        .monthly-category-list {
+          display: grid;
+          gap: 17px;
+        }
+
+        .monthly-category-label {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          margin-bottom: 7px;
+        }
+
+        .monthly-category-label span {
+          color: #64748b;
+          font-weight: 600;
+        }
+
+        .monthly-progress-track {
+          height: 9px;
+          width: 100%;
+          overflow: hidden;
+          border-radius: 20px;
+          background: #e8efe9;
+        }
+
+        .monthly-progress-fill {
+          height: 100%;
+          border-radius: inherit;
+          background: #23834a;
+          transition: width 0.25s ease;
+        }
+
+        .monthly-report-note {
+          background: #f3faf4;
+          border-color: #dcecdf;
+        }
+
+        .monthly-report-note strong {
+          color: #176b3a;
+        }
+
+        .monthly-report-note p {
+          color: #64748b;
+          line-height: 1.6;
+          margin: 8px 0 0;
         }
 
         .leaderboard-page {
