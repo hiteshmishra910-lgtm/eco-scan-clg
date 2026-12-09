@@ -1,6 +1,7 @@
 
 import { signOut } from "firebase/auth";
 import { useEffect, useState, useCallback } from "react";
+import { Html5Qrcode } from "html5-qrcode";
 import { auth } from "./firebase";
 import "./CollectorDashboard.css";
 
@@ -15,6 +16,10 @@ function CollectorDashboard() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
+
+  const [scannedUid, setScannedUid] = useState("");
+  const [cameraError, setCameraError] = useState("");
+  const [scannerSession, setScannerSession] = useState(0);
 
   const getToken = async () => {
     const user = auth.currentUser;
@@ -49,11 +54,15 @@ function CollectorDashboard() {
       const historyData = await historyResponse.json();
 
       if (!pendingResponse.ok) {
-        throw new Error(pendingData.message || "Could not load pending requests.");
+        throw new Error(
+          pendingData.message || "Could not load pending requests."
+        );
       }
 
       if (!historyResponse.ok) {
-        throw new Error(historyData.message || "Could not load collection history.");
+        throw new Error(
+          historyData.message || "Could not load collection history."
+        );
       }
 
       setPending(pendingData.requests || []);
@@ -68,6 +77,66 @@ function CollectorDashboard() {
   useEffect(() => {
     loadCollections();
   }, [loadCollections]);
+
+  // Start and stop QR camera scanner
+  useEffect(() => {
+    if (activeTab !== "QR Scanner" || scannedUid) return;
+
+    let scanner;
+    let cancelled = false;
+
+    const startScanner = async () => {
+      try {
+        setCameraError("");
+
+        scanner = new Html5Qrcode("resident-qr-reader");
+
+        await scanner.start(
+          { facingMode: "environment" },
+          {
+            fps: 10,
+            qrbox: { width: 250, height: 250 },
+            aspectRatio: 1
+          },
+          async (decodedText) => {
+            if (cancelled) return;
+
+            const uid = decodedText.trim();
+            if (!uid) return;
+
+            setScannedUid(uid);
+            setNotice("QR code scanned successfully!");
+
+            try {
+              await scanner.stop();
+            } catch (err) {
+              console.warn("Scanner stop:", err);
+            }
+          },
+          () => {}
+        );
+      } catch (err) {
+        if (!cancelled) {
+          setCameraError(
+            "Camera could not start. Allow camera permission and try again. " +
+            (err.message || "")
+          );
+        }
+      }
+    };
+
+    startScanner();
+
+    return () => {
+      cancelled = true;
+
+      if (scanner) {
+        if (scanner.isScanning) {
+          scanner.stop().catch(() => {});
+        }
+      }
+    };
+  }, [activeTab, scannerSession, scannedUid]);
 
   const verifyCollection = async (request) => {
     try {
@@ -96,6 +165,7 @@ function CollectorDashboard() {
       }
 
       setNotice("Collection verified! 50 reward points awarded.");
+      setScannedUid("");
       await loadCollections();
     } catch (err) {
       setError(err.message || "Verification failed.");
@@ -114,8 +184,15 @@ function CollectorDashboard() {
     return value.toLocaleString();
   };
 
+  const scannedRequest = scannedUid
+    ? pending.find(
+        request => request.residentUid === scannedUid
+      )
+    : null;
+
   const navItems = [
     { name: "Dashboard", icon: "▦" },
+    { name: "QR Scanner", icon: "▣" },
     { name: "Pending Requests", icon: "◷" },
     { name: "Collection History", icon: "✓" }
   ];
@@ -145,6 +222,8 @@ function CollectorDashboard() {
                 setActiveTab(item.name);
                 setError("");
                 setNotice("");
+                setScannedUid("");
+                setCameraError("");
               }}
             >
               <span>{item.icon}</span>
@@ -191,6 +270,156 @@ function CollectorDashboard() {
           </button>
         </header>
 
+        {notice && <div className="collector-success">{notice}</div>}
+        {error && <div className="collector-error">{error}</div>}
+
+        {/* QR SCANNER */}
+        {activeTab === "QR Scanner" && (
+          <section className="collector-section">
+            <div className="collector-section-heading">
+              <div>
+                <h2>Resident QR Scanner</h2>
+                <p>
+                  Scan the QR code displayed in the Resident Profile.
+                </p>
+              </div>
+            </div>
+
+            <div
+              style={{
+                background: "#fff",
+                padding: "24px",
+                borderRadius: "16px",
+                textAlign: "center",
+                maxWidth: "550px",
+                margin: "20px auto",
+                boxShadow: "0 4px 18px rgba(0,0,0,0.07)"
+              }}
+            >
+              <div style={{ fontSize: "38px", marginBottom: "10px" }}>
+                📷
+              </div>
+
+              <h2 style={{ color: "#176b45" }}>
+                Scan Resident QR
+              </h2>
+
+              <p style={{ color: "#666", margin: "12px 0 20px" }}>
+                Allow camera access and position the Resident QR code
+                inside the scanning area.
+              </p>
+
+              {!scannedUid && (
+                <div
+                  id="resident-qr-reader"
+                  style={{
+                    width: "100%",
+                    maxWidth: "400px",
+                    margin: "auto"
+                  }}
+                />
+              )}
+
+              {cameraError && (
+                <div
+                  style={{
+                    background: "#ffebee",
+                    color: "#b71c1c",
+                    padding: "12px",
+                    borderRadius: "8px",
+                    marginTop: "15px"
+                  }}
+                >
+                  {cameraError}
+                </div>
+              )}
+
+              {scannedUid && (
+                <div
+                  style={{
+                    marginTop: "20px",
+                    padding: "18px",
+                    background: "#eaf8ef",
+                    borderRadius: "12px",
+                    textAlign: "left"
+                  }}
+                >
+                  <h3 style={{ color: "#176b45" }}>
+                    ✓ QR Successfully Scanned
+                  </h3>
+
+                  <p style={{ marginTop: "10px", fontSize: "13px" }}>
+                    Resident UID:
+                  </p>
+
+                  <p
+                    style={{
+                      overflowWrap: "anywhere",
+                      fontSize: "13px",
+                      color: "#333"
+                    }}
+                  >
+                    {scannedUid}
+                  </p>
+
+                  {loading ? (
+                    <p>Checking pending requests...</p>
+                  ) : scannedRequest ? (
+                    <div style={{ marginTop: "18px" }}>
+                      <h3>Resident Match Found</h3>
+                      <p>
+                        Name: {scannedRequest.residentName || "Resident"}
+                      </p>
+                      <p>
+                        Category: {scannedRequest.category || "Waste"}
+                      </p>
+                      <p>
+                        Address: {scannedRequest.address || "Not available"}
+                      </p>
+
+                      <button
+                        className="collector-verify-button"
+                        style={{ marginTop: "15px" }}
+                        disabled={busyId === scannedRequest.id}
+                        onClick={() => verifyCollection(scannedRequest)}
+                      >
+                        {busyId === scannedRequest.id
+                          ? "Verifying..."
+                          : "Verify Collection · +50 Points"}
+                      </button>
+                    </div>
+                  ) : (
+                    <p style={{ color: "#a15c00", marginTop: "15px" }}>
+                      No pending collection request found for this Resident.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setScannedUid("");
+                  setCameraError("");
+                  setNotice("");
+                  setScannerSession(value => value + 1);
+                }}
+                style={{
+                  marginTop: "20px",
+                  padding: "12px 22px",
+                  background: "#176b45",
+                  color: "#fff",
+                  border: "none",
+                  borderRadius: "8px",
+                  cursor: "pointer"
+                }}
+              >
+                ↻ Scan Again
+              </button>
+            </div>
+          </section>
+        )}
+
         {activeTab === "Dashboard" && (
           <>
             <section className="collector-welcome">
@@ -230,9 +459,6 @@ function CollectorDashboard() {
             </section>
           </>
         )}
-
-        {notice && <div className="collector-success">{notice}</div>}
-        {error && <div className="collector-error">{error}</div>}
 
         {(activeTab === "Dashboard" ||
           activeTab === "Pending Requests") && (
