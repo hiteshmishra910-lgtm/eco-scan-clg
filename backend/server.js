@@ -561,7 +561,14 @@ app.post(
         .collection("scans")
         .doc(scanId);
 
+      
       const points = 50;
+
+      const notificationRef = adminDb
+        .collection("users")
+        .doc(residentUid)
+        .collection("notifications")
+        .doc();
 
       const result = await adminDb.runTransaction(
         async transaction => {
@@ -575,11 +582,23 @@ app.post(
             throw new Error("ALREADY_VERIFIED");
           }
 
+          const scanData = scanDoc.data();
+
           transaction.update(scanRef, {
             status: "verified",
             points,
             verifiedAt: FieldValue.serverTimestamp(),
             verifiedBy: req.collectorUid
+          });
+
+          transaction.set(notificationRef, {
+            title: "Collection Verified!",
+            message: `Your ${scanData.category || "waste"} collection has been verified. ${points} Eco Points awarded!`,
+            type: "collection_verified",
+            points,
+            scanId,
+            read: false,
+            createdAt: FieldValue.serverTimestamp()
           });
 
           return { points };
