@@ -15,6 +15,7 @@ import Auth from "./Auth";
 import ResidentProfile from "./ResidentProfile";
 import CollectorDashboard from "./CollectorDashboard";
 import AdminDashboard from "./AdminDashboard";
+import AIWasteEducation from "./AIWasteEducation";
 import "./App.css";
 
 function formatDate(timestamp) {
@@ -468,18 +469,21 @@ function App() {
     0
   );
 
-  // Monthly Eco Report (based on scan creation date)
+  // Monthly Eco Report
   const reportNow = new Date();
+
   const currentMonthStart = new Date(
     reportNow.getFullYear(),
     reportNow.getMonth(),
     1
   );
+
   const nextMonthStart = new Date(
     reportNow.getFullYear(),
     reportNow.getMonth() + 1,
     1
   );
+
   const previousMonthStart = new Date(
     reportNow.getFullYear(),
     reportNow.getMonth() - 1,
@@ -671,6 +675,7 @@ function App() {
   const menu = [
     "Dashboard",
     "AI Waste Scanner",
+    "AI Waste Education",
     "My Collections",
     "Rewards",
     "Leaderboard",
@@ -786,10 +791,11 @@ function App() {
               <span>
                 {item === "Dashboard" ? "▦" :
                   item === "AI Waste Scanner" ? "⌕" :
-                    item === "My Collections" ? "♧" :
-                      item === "Rewards" ? "★" :
-                        item === "Leaderboard" ? "♛" :
-                          item === "Monthly Eco Report" ? "📊" : "♙"}
+                    item === "AI Waste Education" ? "🌱" :
+                      item === "My Collections" ? "♧" :
+                        item === "Rewards" ? "★" :
+                          item === "Leaderboard" ? "♛" :
+                            item === "Monthly Eco Report" ? "📊" : "♙"}
               </span>
               {item}
             </button>
@@ -1022,7 +1028,6 @@ function App() {
                 </div>
               )}
 
-              {/* LIVE CAMERA PREVIEW */}
               {cameraOpen && (
                 <div className="live-camera-container">
                   <video
@@ -1139,6 +1144,11 @@ function App() {
               )}
             </div>
           </section>
+        )}
+
+        {/* AI WASTE EDUCATION */}
+        {active === "AI Waste Education" && (
+          <AIWasteEducation currentUser={currentUser} />
         )}
 
         {/* MY COLLECTIONS */}
@@ -1573,7 +1583,6 @@ function App() {
           margin-top: 14px;
         }
 
-
         .monthly-report-heading {
           display: flex;
           align-items: center;
@@ -1905,6 +1914,11 @@ function App() {
 
           .leaderboard-header {
             align-items: flex-start;
+          }
+
+          .monthly-report-stats,
+          .monthly-comparison-grid {
+            grid-template-columns: 1fr;
           }
         }
       `}</style>
