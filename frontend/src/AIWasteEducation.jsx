@@ -82,7 +82,7 @@ const quizQuestions = [
   }
 ];
 
-function AIWasteEducation() {
+function AIWasteEducation({ currentUser }) {
   const [selectedLesson, setSelectedLesson] = useState(lessons[0]);
   const [questionIndex, setQuestionIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState("");
@@ -90,49 +90,84 @@ function AIWasteEducation() {
   const [quizFinished, setQuizFinished] = useState(false);
 
   const [chatInput, setChatInput] = useState("");
+
   const [messages, setMessages] = useState([
     {
       role: "assistant",
       text: "Hello! I am EcoAI. Ask me about waste segregation, recycling or composting."
     }
   ]);
+
   const [chatLoading, setChatLoading] = useState(false);
 
+  // AI CHATBOT WITH FIREBASE AUTHENTICATION
   const sendQuestion = async () => {
     const question = chatInput.trim();
 
     if (!question || chatLoading) return;
 
+    // Check Firebase logged-in user
+    if (!currentUser) {
+      setMessages((old) => [
+        ...old,
+        {
+          role: "assistant",
+          text: "Please login to use EcoAI."
+        }
+      ]);
+      return;
+    }
+
     setMessages((old) => [
       ...old,
-      { role: "user", text: question }
+      {
+        role: "user",
+        text: question
+      }
     ]);
+
     setChatInput("");
     setChatLoading(true);
 
     try {
+      // Get Firebase ID token
+      const token = await currentUser.getIdToken();
+
+      // Send question to backend
       const response = await fetch(
         "http://localhost:5000/api/ai-education",
         {
           method: "POST",
           headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
           },
-          body: JSON.stringify({ question })
+          body: JSON.stringify({
+            question
+          })
         }
       );
 
       const data = await response.json();
 
       if (!response.ok || !data.success || !data.answer) {
-        throw new Error(data.message || "EcoAI could not answer right now.");
+        throw new Error(
+          data.message || "EcoAI could not answer right now."
+        );
       }
 
+      // Display AI answer
       setMessages((old) => [
         ...old,
-        { role: "assistant", text: data.answer }
+        {
+          role: "assistant",
+          text: data.answer
+        }
       ]);
+
     } catch (error) {
+      console.error("EcoAI Error:", error);
+
       setMessages((old) => [
         ...old,
         {
@@ -140,11 +175,13 @@ function AIWasteEducation() {
           text: error.message || "Unable to connect to EcoAI. Please try again."
         }
       ]);
+
     } finally {
       setChatLoading(false);
     }
   };
 
+  // QUIZ SUBMISSION
   const submitAnswer = () => {
     if (!selectedAnswer || quizFinished) return;
 
@@ -152,6 +189,7 @@ function AIWasteEducation() {
       selectedAnswer === quizQuestions[questionIndex].answer;
 
     const updatedScore = score + (correct ? 1 : 0);
+
     setScore(updatedScore);
 
     if (questionIndex === quizQuestions.length - 1) {
@@ -162,6 +200,7 @@ function AIWasteEducation() {
     }
   };
 
+  // RESTART QUIZ
   const restartQuiz = () => {
     setQuestionIndex(0);
     setSelectedAnswer("");
@@ -173,23 +212,35 @@ function AIWasteEducation() {
 
   return (
     <div className="education-page">
+
+      {/* EDUCATION HERO */}
       <section className="education-hero">
         <div>
-          <span className="education-tag">🌱 LEARN • RECYCLE • REPEAT</span>
+          <span className="education-tag">
+            🌱 LEARN • RECYCLE • REPEAT
+          </span>
+
           <h1>Welcome to Eco Learning!</h1>
+
           <p>
             Learn how to segregate waste, discover recycling tips
             and build sustainable habits with EcoScan.
           </p>
         </div>
-        <div className="education-hero-icon">🌍</div>
+
+        <div className="education-hero-icon">
+          🌍
+        </div>
       </section>
 
+      {/* WASTE LEARNING CENTRE */}
       <section className="education-section">
         <div className="education-heading">
           <div>
             <h2>♻ Waste Learning Centre</h2>
-            <p>Select a category to learn how to manage that waste.</p>
+            <p>
+              Select a category to learn how to manage that waste.
+            </p>
           </div>
         </div>
 
@@ -217,20 +268,31 @@ function AIWasteEducation() {
           >
             {selectedLesson.icon}
           </div>
+
           <div>
             <h3>{selectedLesson.name}</h3>
+
             <p>{selectedLesson.description}</p>
-            <p><strong>Examples:</strong> {selectedLesson.examples}</p>
-            <p><strong>How to manage it:</strong> {selectedLesson.tips}</p>
+
+            <p>
+              <strong>Examples:</strong> {selectedLesson.examples}
+            </p>
+
+            <p>
+              <strong>How to manage it:</strong> {selectedLesson.tips}
+            </p>
           </div>
         </div>
       </section>
 
+      {/* RECYCLING TIPS */}
       <section className="education-section">
         <div className="education-heading">
           <div>
             <h2>💡 Smart Recycling Tips</h2>
-            <p>Simple habits that can make a positive difference.</p>
+            <p>
+              Simple habits that can make a positive difference.
+            </p>
           </div>
         </div>
 
@@ -238,36 +300,50 @@ function AIWasteEducation() {
           <article className="education-tip-card">
             <span>🥗</span>
             <h3>Compost Organic Waste</h3>
-            <p>Use suitable fruit and vegetable scraps to make compost.</p>
+            <p>
+              Use suitable fruit and vegetable scraps to make compost.
+            </p>
           </article>
 
           <article className="education-tip-card">
             <span>🧴</span>
             <h3>Clean Recyclables</h3>
-            <p>Empty and rinse containers before placing them for recycling.</p>
+            <p>
+              Empty and rinse containers before placing them for recycling.
+            </p>
           </article>
 
           <article className="education-tip-card">
             <span>📰</span>
             <h3>Reuse Paper</h3>
-            <p>Use both sides of paper and recycle clean, dry paper materials.</p>
+            <p>
+              Use both sides of paper and recycle clean, dry paper materials.
+            </p>
           </article>
 
           <article className="education-tip-card">
             <span>🛍️</span>
             <h3>Reduce Single-use Items</h3>
-            <p>Choose reusable bags and bottles whenever practical.</p>
+            <p>
+              Choose reusable bags and bottles whenever practical.
+            </p>
           </article>
         </div>
       </section>
 
+      {/* ASK ECOAI CHATBOT */}
       <section className="education-section">
         <div className="education-heading">
           <div>
             <h2>🤖 Ask EcoAI</h2>
-            <p>Your AI assistant for waste management questions.</p>
+            <p>
+              Your AI assistant for waste management questions.
+            </p>
           </div>
-          <span className="ai-badge">AI POWERED</span>
+
+          <span className="ai-badge">
+            AI POWERED
+          </span>
         </div>
 
         <div className="eco-chat">
@@ -280,6 +356,7 @@ function AIWasteEducation() {
                 <strong>
                   {message.role === "user" ? "You" : "EcoAI"}
                 </strong>
+
                 <p>{message.text}</p>
               </div>
             ))}
@@ -304,26 +381,34 @@ function AIWasteEducation() {
               onChange={(event) => setChatInput(event.target.value)}
               placeholder="Ask about recycling, waste segregation..."
               maxLength={500}
+              disabled={chatLoading}
             />
+
             <button
               type="submit"
               className="primary-btn"
               disabled={!chatInput.trim() || chatLoading}
             >
-              Send →
+              {chatLoading ? "Sending..." : "Send →"}
             </button>
           </form>
         </div>
       </section>
 
+      {/* ECO KNOWLEDGE QUIZ */}
       <section className="education-section">
         <div className="education-heading">
           <div>
             <h2>🧠 Eco Knowledge Quiz</h2>
-            <p>Test what you have learned about waste management.</p>
+            <p>
+              Test what you have learned about waste management.
+            </p>
           </div>
+
           <span className="ai-badge">
-            {quizFinished ? "COMPLETED" : `${questionIndex + 1}/${quizQuestions.length}`}
+            {quizFinished
+              ? "COMPLETED"
+              : `${questionIndex + 1}/${quizQuestions.length}`}
           </span>
         </div>
 
@@ -331,16 +416,26 @@ function AIWasteEducation() {
           {quizFinished ? (
             <div className="eco-quiz-result">
               <span>🏆</span>
+
               <h2>Quiz Completed!</h2>
+
               <p>
-                Your score: <strong>{score} / {quizQuestions.length}</strong>
+                Your score:{" "}
+                <strong>
+                  {score} / {quizQuestions.length}
+                </strong>
               </p>
+
               <p>
                 {score >= 4
                   ? "Excellent work! You know your waste segregation."
                   : "Good effort! Review the learning guide and try again."}
               </p>
-              <button className="primary-btn" onClick={restartQuiz}>
+
+              <button
+                className="primary-btn"
+                onClick={restartQuiz}
+              >
                 ↻ Try Again
               </button>
             </div>
@@ -349,6 +444,7 @@ function AIWasteEducation() {
               <p className="eco-quiz-count">
                 Question {questionIndex + 1} of {quizQuestions.length}
               </p>
+
               <h3>{currentQuestion.question}</h3>
 
               <div className="eco-quiz-options">
@@ -380,6 +476,7 @@ function AIWasteEducation() {
           )}
         </div>
       </section>
+
     </div>
   );
 }
