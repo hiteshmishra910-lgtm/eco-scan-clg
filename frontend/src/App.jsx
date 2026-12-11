@@ -7,7 +7,10 @@ import {
   onSnapshot,
   query,
   orderBy,
-  serverTimestamp
+  serverTimestamp,
+  doc,
+  updateDoc,
+  writeBatch
 } from "firebase/firestore";
 
 import { auth, db } from "./firebase";
@@ -43,6 +46,200 @@ function getScanDate(timestamp) {
     : new Date(timestamp);
 
   return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function ResidentNotifications({ currentUser }) {
+  const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    if (!currentUser?.uid) {
+      setNotifications([]);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    const notificationsRef = collection(
+      db,
+      "users",
+      currentUser.uid,
+      "notifications"
+    );
+
+    const unsubscribe = onSnapshot(
+      notificationsRef,
+      (snapshot) => {
+        const records = snapshot.docs.map((item) => ({
+          id: item.id,
+          ...item.data()
+        }));
+
+        records.sort((a, b) => {
+          const dateA = a.createdAt?.toMillis?.() || 0;
+          const dateB = b.createdAt?.toMillis?.() || 0;
+          return dateB - dateA;
+        });
+
+        setNotifications(records);
+        setLoading(false);
+        setError("");
+      },
+      (err) => {
+        console.error("Notification listener error:", err);
+        setError("Unable to load notifications. Please check your connection or Firestore rules.");
+        setLoading(false);
+      }
+    );
+
+    return unsubscribe;
+  }, [currentUser?.uid]);
+
+  const unreadCount = notifications.filter(
+    (item) => item.read === false
+  ).length;
+
+  const markAsRead = async (notificationId) => {
+    try {
+      const notificationRef = doc(
+        db,
+        "users",
+        currentUser.uid,
+        "notifications",
+        notificationId
+      );
+
+      await updateDoc(notificationRef, { read: true });
+    } catch (err) {
+      console.error("Mark notification read error:", err);
+      setError("Unable to update notification. Please try again.");
+    }
+  };
+
+  const markAllAsRead = async () => {
+    const unreadNotifications = notifications.filter(
+      (item) => item.read === false
+    );
+
+    if (unreadNotifications.length === 0) return;
+
+    try {
+      const batch = writeBatch(db);
+
+      unreadNotifications.forEach((item) => {
+        const notificationRef = doc(
+          db,
+          "users",
+          currentUser.uid,
+          "notifications",
+          item.id
+        );
+        batch.update(notificationRef, { read: true });
+      });
+
+      await batch.commit();
+    } catch (err) {
+      console.error("Mark all notifications read error:", err);
+      setError("Unable to mark notifications as read. Please try again.");
+    }
+  };
+
+  return (
+    <div className="notification-wrapper">
+      <button
+        type="button"
+        className="notification-bell"
+        onClick={() => setIsOpen((value) => !value)}
+        aria-label={`Notifications, ${unreadCount} unread`}
+        aria-expanded={isOpen}
+      >
+        🔔
+        {unreadCount > 0 && (
+          <span className="notification-count">
+            {unreadCount > 99 ? "99+" : unreadCount}
+          </span>
+        )}
+      </button>
+
+      {isOpen && (
+        <div className="notification-dropdown">
+          <div className="notification-heading">
+            <div>
+              <h3>Notifications</h3>
+              <small>{unreadCount} unread</small>
+            </div>
+            {unreadCount > 0 && (
+              <button
+                type="button"
+                onClick={markAllAsRead}
+                className="mark-all-btn"
+              >
+                Mark all read
+              </button>
+            )}
+          </div>
+
+          {error && (
+            <p className="notification-error" role="alert">{error}</p>
+          )}
+
+          {loading ? (
+            <div className="notification-empty">Loading notifications...</div>
+          ) : notifications.length === 0 ? (
+            <div className="notification-empty">
+              <span>🌱</span>
+              <h4>No notifications yet</h4>
+              <p>Updates about your waste collections will appear here.</p>
+            </div>
+          ) : (
+            <div className="notification-list">
+              {notifications.map((item) => (
+                <div
+                  key={item.id}
+                  className={item.read ? "notification-item" : "notification-item unread"}
+                >
+                  <div className="notification-item-icon">
+                    {item.type === "collection_verified" ? "🚛" : "🔔"}
+                  </div>
+
+                  <div className="notification-item-content">
+                    <strong>{item.title || "EcoScan Update"}</strong>
+                    <p>{item.message || "You have a new notification."}</p>
+
+                    {Number(item.points) > 0 && (
+                      <small className="notification-points">
+                        ⭐ +{item.points} Eco Points
+                      </small>
+                    )}
+
+                    <small className="notification-date">
+                      {formatDate(item.createdAt)}
+                    </small>
+
+                    {!item.read && (
+                      <button
+                        type="button"
+                        className="mark-read-btn"
+                        onClick={() => markAsRead(item.id)}
+                      >
+                        Mark as read
+                      </button>
+                    )}
+                  </div>
+
+                  {!item.read && <span className="notification-unread-dot" />}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function App() {
@@ -822,21 +1019,25 @@ function App() {
             <p>Welcome to your EcoScan workspace.</p>
           </div>
 
-          <div className="user">
-            <div className="avatar">
+          <div className="topbar-actions">
+            <ResidentNotifications currentUser={currentUser} />
+
+            <div className="user">
+              <div className="avatar">
               {(currentUser.displayName || currentUser.email || "R")[0].toUpperCase()}
             </div>
 
-            <div>
-              <strong>
-                {currentUser.displayName || "Resident"}
-              </strong>
+              <div>
+                <strong>
+                  {currentUser.displayName || "Resident"}
+                </strong>
 
-              <small>{currentUser.email}</small>
+                <small>{currentUser.email}</small>
 
-              <button onClick={handleLogout}>
-                Logout
-              </button>
+                <button onClick={handleLogout}>
+                  Logout
+                </button>
+              </div>
             </div>
           </div>
         </header>
@@ -1903,7 +2104,192 @@ function App() {
           line-height: 1.6;
         }
 
+        .topbar-actions {
+          display: flex;
+          align-items: center;
+          gap: 22px;
+          position: relative;
+        }
+
+        .notification-wrapper {
+          position: relative;
+        }
+
+        .notification-bell {
+          position: relative;
+          width: 44px;
+          height: 44px;
+          border: 1px solid #dce9df;
+          border-radius: 50%;
+          background: #ffffff;
+          font-size: 20px;
+          cursor: pointer;
+        }
+
+        .notification-bell:hover {
+          background: #eef8f0;
+        }
+
+        .notification-count {
+          position: absolute;
+          top: -5px;
+          right: -5px;
+          min-width: 19px;
+          height: 19px;
+          padding: 0 4px;
+          border-radius: 20px;
+          background: #e53935;
+          color: white;
+          font-size: 11px;
+          font-weight: 700;
+          display: grid;
+          place-items: center;
+        }
+
+        .notification-dropdown {
+          position: absolute;
+          top: 55px;
+          right: 0;
+          width: 350px;
+          max-width: calc(100vw - 30px);
+          background: white;
+          border: 1px solid #e2ebe3;
+          border-radius: 15px;
+          box-shadow: 0 12px 35px rgba(0, 0, 0, 0.13);
+          z-index: 1000;
+          overflow: hidden;
+        }
+
+        .notification-heading {
+          padding: 17px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          border-bottom: 1px solid #edf1ed;
+        }
+
+        .notification-heading h3 {
+          margin: 0 0 4px;
+        }
+
+        .notification-heading small,
+        .notification-date {
+          color: #718096;
+          font-size: 12px;
+        }
+
+        .mark-all-btn,
+        .mark-read-btn {
+          border: none;
+          background: transparent;
+          color: #176b3a;
+          cursor: pointer;
+          font-size: 12px;
+          font-weight: 700;
+        }
+
+        .notification-list {
+          max-height: 380px;
+          overflow-y: auto;
+        }
+
+        .notification-item {
+          position: relative;
+          display: flex;
+          gap: 12px;
+          padding: 15px;
+          border-bottom: 1px solid #edf1ed;
+        }
+
+        .notification-item.unread {
+          background: #f1faf3;
+        }
+
+        .notification-item-icon {
+          width: 38px;
+          height: 38px;
+          flex-shrink: 0;
+          display: grid;
+          place-items: center;
+          border-radius: 50%;
+          background: #e5f4e8;
+          font-size: 19px;
+        }
+
+        .notification-item-content {
+          min-width: 0;
+          flex: 1;
+        }
+
+        .notification-item-content strong {
+          color: #1b3524;
+          font-size: 14px;
+        }
+
+        .notification-item-content p {
+          margin: 5px 0;
+          color: #64748b;
+          font-size: 13px;
+          line-height: 1.5;
+        }
+
+        .notification-points {
+          display: block;
+          color: #176b3a;
+          font-weight: 700;
+          margin-bottom: 5px;
+        }
+
+        .notification-date {
+          display: block;
+        }
+
+        .mark-read-btn {
+          display: block;
+          padding: 7px 0 0;
+        }
+
+        .notification-unread-dot {
+          width: 8px;
+          height: 8px;
+          flex-shrink: 0;
+          border-radius: 50%;
+          background: #23834a;
+          margin-top: 5px;
+        }
+
+        .notification-empty {
+          padding: 30px 18px;
+          text-align: center;
+          color: #718096;
+          font-size: 13px;
+        }
+
+        .notification-empty span {
+          font-size: 30px;
+        }
+
+        .notification-empty h4 {
+          color: #1b3524;
+          margin: 10px 0 5px;
+        }
+
+        .notification-error {
+          padding: 10px 15px;
+          color: #c62828;
+          font-size: 12px;
+        }
+
         @media (max-width: 650px) {
+          .topbar-actions {
+            gap: 10px;
+          }
+
+          .notification-dropdown {
+            right: -65px;
+          }
+
           .leaderboard-summary {
             grid-template-columns: 1fr;
           }
