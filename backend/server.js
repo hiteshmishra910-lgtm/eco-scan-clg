@@ -405,6 +405,169 @@ Return only JSON:
 );
 
 // ----------------------------------
+// AI WASTE EDUCATION - ECOAI CHATBOT
+// ----------------------------------
+
+app.post("/api/ai-education", async (req, res) => {
+  try {
+    // Firebase authentication
+    const header = req.headers.authorization || "";
+
+    if (!header.startsWith("Bearer ")) {
+      return res.status(401).json({
+        success: false,
+        message: "Please login to use EcoAI."
+      });
+    }
+
+    await getAuth().verifyIdToken(header.split(" ")[1]);
+
+    // Validate question
+    const question = String(req.body.question || "").trim();
+
+    if (!question) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a question."
+      });
+    }
+
+    if (question.length > 1000) {
+      return res.status(400).json({
+        success: false,
+        message: "Question is too long. Maximum 1000 characters."
+      });
+    }
+
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(500).json({
+        success: false,
+        message: "AI service is not configured."
+      });
+    }
+
+    const { GoogleGenAI } = await import("@google/genai");
+
+    const ai = new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY
+    });
+
+    const prompt = `
+You are EcoAI, the educational assistant of EcoScan.
+
+Help users learn about:
+- Wet and dry waste segregation
+- Plastic, metal and paper recycling
+- Composting
+- Household waste management
+- Environmental protection
+- Sustainable daily habits
+
+Instructions:
+- Use simple, student-friendly English.
+- Give practical and safe environmental advice.
+- Keep answers clear and concise.
+- Use bullet points when useful.
+- If a question is unrelated to waste management or
+  the environment, politely redirect the user.
+
+User question: ${question}
+`;
+
+    // Primary and fallback models
+    const models = [
+      "gemini-3.8-flash",
+      "gemini-3.5-flash-lite"
+    ];
+
+    let answer = "";
+    let successfulModel = "";
+    let lastError = null;
+
+    for (const model of models) {
+      try {
+        console.log("EcoAI trying model:", model);
+
+        const response = await ai.models.generateContent({
+          model,
+          contents: prompt
+        });
+
+        if (!response.text || !response.text.trim()) {
+          throw new Error("Empty AI response.");
+        }
+
+        answer = response.text.trim();
+        successfulModel = model;
+        break;
+
+      } catch (error) {
+        lastError = error;
+
+        const errorText = [
+          error.message,
+          error.status,
+          error.code
+        ].join(" ").toLowerCase();
+
+        const temporaryError =
+          errorText.includes("503") ||
+          errorText.includes("429") ||
+          errorText.includes("unavailable") ||
+          errorText.includes("overloaded") ||
+          errorText.includes("high demand") ||
+          errorText.includes("404") ||
+          errorText.includes("not found");
+
+        console.error(
+          `EcoAI model ${model} failed:`,
+          error.message
+        );
+
+        if (!temporaryError) {
+          throw error;
+        }
+
+        console.log("Trying EcoAI fallback model...");
+      }
+    }
+
+    if (!answer) {
+      console.error(
+        "All EcoAI models failed:",
+        lastError?.message
+      );
+
+      return res.status(503).json({
+        success: false,
+        message: "EcoAI is temporarily busy. Please try again shortly."
+      });
+    }
+
+    console.log("EcoAI response successful:", successfulModel);
+
+    return res.json({
+      success: true,
+      answer,
+      model: successfulModel
+    });
+
+  } catch (error) {
+    console.error("AI Education error:", error.message);
+
+    const errorCode = String(error.code || "");
+    const authError = errorCode.startsWith("auth/");
+
+    return res.status(authError ? 401 : 500).json({
+      success: false,
+      message: authError
+        ? "Session expired. Please login again."
+        : "EcoAI encountered an error. Please try again."
+    });
+  }
+});
+
+// ----------------------------------
 // COLLECTOR: PENDING REQUESTS
 // ----------------------------------
 
@@ -561,7 +724,6 @@ app.post(
         .collection("scans")
         .doc(scanId);
 
-      
       const points = 50;
 
       const notificationRef = adminDb
@@ -982,7 +1144,7 @@ app.get(
 // ----------------------------------
 
 app.use((error, req, res, next) => {
-  if (error instanceof multer.MulterError) {
+  if (multer.MulterError && error instanceof multer.MulterError) {
     return res.status(400).json({
       success: false,
       message: "Image is too large. Maximum size is 10 MB."

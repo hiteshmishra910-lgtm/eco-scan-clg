@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const lessons = [
   {
@@ -48,7 +48,8 @@ const quizQuestions = [
   {
     question: "Where should vegetable peels generally go?",
     options: ["Wet Waste", "Metal", "Plastic", "E-waste"],
-    answer: "Wet Waste"
+    answer: "Wet Waste",
+    explanation: "Vegetable peels are organic materials and are generally suitable for wet waste or composting."
   },
   {
     question: "What should you do before recycling a plastic bottle?",
@@ -58,17 +59,20 @@ const quizQuestions = [
       "Mix it with food waste",
       "Burn it"
     ],
-    answer: "Empty and rinse it"
+    answer: "Empty and rinse it",
+    explanation: "Empty and rinse recyclable bottles, then follow local recycling instructions."
   },
   {
     question: "Which material should be kept dry for recycling?",
     options: ["Leftover food", "Wet leaves", "Paper", "Fruit peels"],
-    answer: "Paper"
+    answer: "Paper",
+    explanation: "Clean and dry paper is generally easier to recycle."
   },
   {
     question: "Which of these is a metal waste item?",
     options: ["Banana peel", "Aluminium can", "Newspaper", "Plastic bag"],
-    answer: "Aluminium can"
+    answer: "Aluminium can",
+    explanation: "Aluminium cans are metal items and are commonly recyclable."
   },
   {
     question: "What is composting mainly used for?",
@@ -78,51 +82,127 @@ const quizQuestions = [
       "Burning metal",
       "Mixing electronic waste"
     ],
-    answer: "Processing organic waste"
+    answer: "Processing organic waste",
+    explanation: "Composting turns suitable organic materials into a useful soil amendment."
   }
 ];
 
+const welcomeMessage = {
+  role: "assistant",
+  text: "Hello! I am EcoAI. Ask me about waste segregation, recycling or composting.",
+  timestamp: Date.now()
+};
+
+function getSavedMessages(uid) {
+  if (!uid || typeof window === "undefined") {
+    return [welcomeMessage];
+  }
+
+  try {
+    const saved = localStorage.getItem(`ecoscan_ecoai_chat_${uid}`);
+
+    if (!saved) return [welcomeMessage];
+
+    const parsed = JSON.parse(saved);
+
+    if (!Array.isArray(parsed)) return [welcomeMessage];
+
+    return parsed.filter(
+      (message) =>
+        message &&
+        ["user", "assistant"].includes(message.role) &&
+        typeof message.text === "string"
+    );
+  } catch (error) {
+    console.error("Chat history loading error:", error);
+    return [welcomeMessage];
+  }
+}
+
 function AIWasteEducation({ currentUser }) {
   const [selectedLesson, setSelectedLesson] = useState(lessons[0]);
+
+  // QUIZ STATES
   const [questionIndex, setQuestionIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState("");
   const [score, setScore] = useState(0);
   const [quizFinished, setQuizFinished] = useState(false);
+  const [answered, setAnswered] = useState(false);
+  const [feedback, setFeedback] = useState("");
 
+  // CHAT STATES
   const [chatInput, setChatInput] = useState("");
-
-  const [messages, setMessages] = useState([
-    {
-      role: "assistant",
-      text: "Hello! I am EcoAI. Ask me about waste segregation, recycling or composting."
-    }
-  ]);
-
+  const [messages, setMessages] = useState(
+    () => getSavedMessages(currentUser?.uid)
+  );
   const [chatLoading, setChatLoading] = useState(false);
+  const [chatError, setChatError] = useState("");
 
-  // AI CHATBOT WITH FIREBASE AUTHENTICATION
+  const chatStorageKey = currentUser?.uid
+    ? `ecoscan_ecoai_chat_${currentUser.uid}`
+    : null;
+
+  // LOAD CHAT HISTORY FOR CURRENT USER
+  useEffect(() => {
+    setMessages(getSavedMessages(currentUser?.uid));
+  }, [currentUser?.uid]);
+
+  // SAVE CHAT HISTORY
+  useEffect(() => {
+    if (!chatStorageKey) return;
+
+    try {
+      localStorage.setItem(
+        chatStorageKey,
+        JSON.stringify(messages)
+      );
+    } catch (error) {
+      console.error("Chat history saving error:", error);
+      setChatError("Unable to save chat history in this browser.");
+    }
+  }, [messages, chatStorageKey]);
+
+  // CLEAR CHAT
+  const clearChat = () => {
+    if (chatLoading) return;
+
+    setMessages([
+      {
+        ...welcomeMessage,
+        timestamp: Date.now()
+      }
+    ]);
+
+    setChatError("");
+
+    if (chatStorageKey) {
+      try {
+        localStorage.removeItem(chatStorageKey);
+      } catch (error) {
+        console.error("Clear chat error:", error);
+      }
+    }
+  };
+
+  // SEND QUESTION TO ECOAI
   const sendQuestion = async () => {
     const question = chatInput.trim();
 
     if (!question || chatLoading) return;
 
-    // Check Firebase logged-in user
     if (!currentUser) {
-      setMessages((old) => [
-        ...old,
-        {
-          role: "assistant",
-          text: "Please login to use EcoAI."
-        }
-      ]);
+      setChatError("Please login to use EcoAI.");
       return;
     }
+
+    setChatError("");
 
     setMessages((old) => [
       ...old,
       {
         role: "user",
-        text: question
+        text: question,
+        timestamp: Date.now()
       }
     ]);
 
@@ -130,10 +210,8 @@ function AIWasteEducation({ currentUser }) {
     setChatLoading(true);
 
     try {
-      // Get Firebase ID token
       const token = await currentUser.getIdToken();
 
-      // Send question to backend
       const response = await fetch(
         "http://localhost:5000/api/ai-education",
         {
@@ -142,37 +220,63 @@ function AIWasteEducation({ currentUser }) {
             "Content-Type": "application/json",
             "Authorization": `Bearer ${token}`
           },
-          body: JSON.stringify({
-            question
-          })
+          body: JSON.stringify({ question })
         }
       );
 
-      const data = await response.json();
+      let data;
 
-      if (!response.ok || !data.success || !data.answer) {
+      try {
+        data = await response.json();
+      } catch {
         throw new Error(
-          data.message || "EcoAI could not answer right now."
+          "Server returned an invalid response. Please check the backend."
         );
       }
 
-      // Display AI answer
+      if (!response.ok) {
+        throw new Error(
+          data.message ||
+          `EcoAI request failed. Server status: ${response.status}`
+        );
+      }
+
+      if (!data.success || !data.answer) {
+        throw new Error(
+          data.message || "EcoAI could not generate an answer."
+        );
+      }
+
       setMessages((old) => [
         ...old,
         {
           role: "assistant",
-          text: data.answer
+          text: data.answer,
+          timestamp: Date.now()
         }
       ]);
 
     } catch (error) {
       console.error("EcoAI Error:", error);
 
+      let errorMessage = error.message;
+
+      if (
+        error instanceof TypeError &&
+        error.message.toLowerCase().includes("fetch")
+      ) {
+        errorMessage =
+          "Cannot connect to EcoAI. Please check whether the backend is running.";
+      }
+
+      setChatError(errorMessage || "Something went wrong. Please try again.");
+
       setMessages((old) => [
         ...old,
         {
           role: "assistant",
-          text: error.message || "Unable to connect to EcoAI. Please try again."
+          text: errorMessage || "Unable to connect to EcoAI. Please try again.",
+          timestamp: Date.now()
         }
       ]);
 
@@ -181,22 +285,37 @@ function AIWasteEducation({ currentUser }) {
     }
   };
 
-  // QUIZ SUBMISSION
+  // QUIZ ANSWER CHECK
   const submitAnswer = () => {
-    if (!selectedAnswer || quizFinished) return;
+    if (!selectedAnswer || answered || quizFinished) return;
 
-    const correct =
-      selectedAnswer === quizQuestions[questionIndex].answer;
+    const currentQuestion = quizQuestions[questionIndex];
 
-    const updatedScore = score + (correct ? 1 : 0);
+    const correct = selectedAnswer === currentQuestion.answer;
 
-    setScore(updatedScore);
+    if (correct) {
+      setScore((old) => old + 1);
+      setFeedback(`Correct! ${currentQuestion.explanation}`);
+    } else {
+      setFeedback(
+        `Not quite. Correct answer: ${currentQuestion.answer}. ${currentQuestion.explanation}`
+      );
+    }
+
+    setAnswered(true);
+  };
+
+  // NEXT QUESTION
+  const nextQuestion = () => {
+    if (!answered) return;
 
     if (questionIndex === quizQuestions.length - 1) {
       setQuizFinished(true);
     } else {
       setQuestionIndex((old) => old + 1);
       setSelectedAnswer("");
+      setAnswered(false);
+      setFeedback("");
     }
   };
 
@@ -206,9 +325,26 @@ function AIWasteEducation({ currentUser }) {
     setSelectedAnswer("");
     setScore(0);
     setQuizFinished(false);
+    setAnswered(false);
+    setFeedback("");
   };
 
   const currentQuestion = quizQuestions[questionIndex];
+
+  const percentage = Math.round(
+    (score / quizQuestions.length) * 100
+  );
+
+  const performance =
+    percentage === 100
+      ? "Outstanding! Perfect score. You are an Eco Champion! 🏆"
+      : percentage >= 80
+      ? "Excellent work! You have a strong understanding of waste management. 🌱"
+      : percentage >= 60
+      ? "Good job! Keep learning and improving your eco knowledge. ♻️"
+      : percentage >= 40
+      ? "Nice effort! Review the learning guide and try again."
+      : "Keep practising! Every small step helps you become more eco-aware.";
 
   return (
     <div className="education-page">
@@ -238,9 +374,7 @@ function AIWasteEducation({ currentUser }) {
         <div className="education-heading">
           <div>
             <h2>♻ Waste Learning Centre</h2>
-            <p>
-              Select a category to learn how to manage that waste.
-            </p>
+            <p>Select a category to learn how to manage that waste.</p>
           </div>
         </div>
 
@@ -271,13 +405,10 @@ function AIWasteEducation({ currentUser }) {
 
           <div>
             <h3>{selectedLesson.name}</h3>
-
             <p>{selectedLesson.description}</p>
-
             <p>
               <strong>Examples:</strong> {selectedLesson.examples}
             </p>
-
             <p>
               <strong>How to manage it:</strong> {selectedLesson.tips}
             </p>
@@ -290,9 +421,7 @@ function AIWasteEducation({ currentUser }) {
         <div className="education-heading">
           <div>
             <h2>💡 Smart Recycling Tips</h2>
-            <p>
-              Simple habits that can make a positive difference.
-            </p>
+            <p>Simple habits that can make a positive difference.</p>
           </div>
         </div>
 
@@ -331,22 +460,43 @@ function AIWasteEducation({ currentUser }) {
         </div>
       </section>
 
-      {/* ASK ECOAI CHATBOT */}
+      {/* ASK ECOAI */}
       <section className="education-section">
         <div className="education-heading">
           <div>
             <h2>🤖 Ask EcoAI</h2>
-            <p>
-              Your AI assistant for waste management questions.
-            </p>
+            <p>Your AI assistant for waste management questions.</p>
           </div>
 
-          <span className="ai-badge">
-            AI POWERED
-          </span>
+          <span className="ai-badge">AI POWERED</span>
         </div>
 
         <div className="eco-chat">
+
+          <div
+            className="education-heading"
+            style={{
+              padding: "12px 16px",
+              borderBottom: "1px solid #e5e7eb"
+            }}
+          >
+            <div>
+              <strong>🌱 EcoAI Assistant</strong>
+              <p style={{ margin: "4px 0 0", fontSize: "12px" }}>
+                {currentUser ? "Ready to help you" : "Login required"}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              className="primary-btn"
+              onClick={clearChat}
+              disabled={chatLoading}
+            >
+              Clear Chat
+            </button>
+          </div>
+
           <div className="eco-chat-messages">
             {messages.map((message, index) => (
               <div
@@ -357,17 +507,48 @@ function AIWasteEducation({ currentUser }) {
                   {message.role === "user" ? "You" : "EcoAI"}
                 </strong>
 
-                <p>{message.text}</p>
+                <p style={{ whiteSpace: "pre-wrap" }}>
+                  {message.text}
+                </p>
+
+                <small
+                  style={{
+                    display: "block",
+                    fontSize: "11px",
+                    opacity: 0.65,
+                    marginTop: "5px"
+                  }}
+                >
+                  {message.timestamp
+                    ? new Date(message.timestamp).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit"
+                      })
+                    : ""}
+                </small>
               </div>
             ))}
 
             {chatLoading && (
               <div className="eco-chat-message assistant">
                 <strong>EcoAI</strong>
-                <p>Thinking...</p>
+                <p>Thinking... 🌱</p>
               </div>
             )}
           </div>
+
+          {chatError && (
+            <p
+              role="alert"
+              style={{
+                color: "#b42318",
+                padding: "8px 14px",
+                fontSize: "13px"
+              }}
+            >
+              {chatError}
+            </p>
+          )}
 
           <form
             className="eco-chat-form"
@@ -400,9 +581,7 @@ function AIWasteEducation({ currentUser }) {
         <div className="education-heading">
           <div>
             <h2>🧠 Eco Knowledge Quiz</h2>
-            <p>
-              Test what you have learned about waste management.
-            </p>
+            <p>Test what you have learned about waste management.</p>
           </div>
 
           <span className="ai-badge">
@@ -413,24 +592,42 @@ function AIWasteEducation({ currentUser }) {
         </div>
 
         <div className="eco-quiz">
+
           {quizFinished ? (
             <div className="eco-quiz-result">
-              <span>🏆</span>
+              <span style={{ fontSize: "42px" }}>🏆</span>
 
               <h2>Quiz Completed!</h2>
 
               <p>
-                Your score:{" "}
-                <strong>
-                  {score} / {quizQuestions.length}
-                </strong>
+                Your Score: <strong>{score} / {quizQuestions.length}</strong>
               </p>
 
-              <p>
-                {score >= 4
-                  ? "Excellent work! You know your waste segregation."
-                  : "Good effort! Review the learning guide and try again."}
-              </p>
+              <h2>{percentage}%</h2>
+
+              <p>Overall Performance</p>
+
+              <div
+                style={{
+                  height: "12px",
+                  background: "#e5e7eb",
+                  borderRadius: "20px",
+                  overflow: "hidden",
+                  margin: "15px 0"
+                }}
+              >
+                <div
+                  style={{
+                    height: "100%",
+                    width: `${percentage}%`,
+                    background: "#16a34a",
+                    borderRadius: "20px",
+                    transition: "width 0.4s"
+                  }}
+                />
+              </div>
+
+              <p>{performance}</p>
 
               <button
                 className="primary-btn"
@@ -448,30 +645,89 @@ function AIWasteEducation({ currentUser }) {
               <h3>{currentQuestion.question}</h3>
 
               <div className="eco-quiz-options">
-                {currentQuestion.options.map((option) => (
-                  <button
-                    key={option}
-                    className={
-                      selectedAnswer === option
-                        ? "eco-quiz-option selected"
-                        : "eco-quiz-option"
-                    }
-                    onClick={() => setSelectedAnswer(option)}
-                  >
-                    {option}
-                  </button>
-                ))}
+                {currentQuestion.options.map((option) => {
+                  const isCorrect =
+                    answered && option === currentQuestion.answer;
+
+                  const isWrong =
+                    answered &&
+                    selectedAnswer === option &&
+                    option !== currentQuestion.answer;
+
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      disabled={answered}
+                      className={
+                        isCorrect
+                          ? "eco-quiz-option selected"
+                          : isWrong
+                          ? "eco-quiz-option selected"
+                          : selectedAnswer === option
+                          ? "eco-quiz-option selected"
+                          : "eco-quiz-option"
+                      }
+                      style={{
+                        border: isCorrect
+                          ? "2px solid #16a34a"
+                          : isWrong
+                          ? "2px solid #dc2626"
+                          : undefined,
+                        background: isCorrect
+                          ? "#dcfce7"
+                          : isWrong
+                          ? "#fee2e2"
+                          : undefined
+                      }}
+                      onClick={() => setSelectedAnswer(option)}
+                    >
+                      {option}
+
+                      {isCorrect ? " ✓" : ""}
+                      {isWrong ? " ✕" : ""}
+                    </button>
+                  );
+                })}
               </div>
 
-              <button
-                className="primary-btn"
-                disabled={!selectedAnswer}
-                onClick={submitAnswer}
-              >
-                {questionIndex === quizQuestions.length - 1
-                  ? "Finish Quiz"
-                  : "Next Question →"}
-              </button>
+              {feedback && (
+                <p
+                  role="status"
+                  style={{
+                    padding: "12px",
+                    margin: "14px 0",
+                    borderRadius: "10px",
+                    background: selectedAnswer === currentQuestion.answer
+                      ? "#dcfce7"
+                      : "#fee2e2",
+                    color: "#172b20"
+                  }}
+                >
+                  {feedback}
+                </p>
+              )}
+
+              {!answered ? (
+                <button
+                  type="button"
+                  className="primary-btn"
+                  disabled={!selectedAnswer}
+                  onClick={submitAnswer}
+                >
+                  Check Answer
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="primary-btn"
+                  onClick={nextQuestion}
+                >
+                  {questionIndex === quizQuestions.length - 1
+                    ? "View Final Result →"
+                    : "Next Question →"}
+                </button>
+              )}
             </>
           )}
         </div>
