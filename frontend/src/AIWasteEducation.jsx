@@ -95,17 +95,17 @@ const welcomeMessage = {
 
 function getSavedMessages(uid) {
   if (!uid || typeof window === "undefined") {
-    return [welcomeMessage];
+    return [{ ...welcomeMessage }];
   }
 
   try {
     const saved = localStorage.getItem(`ecoscan_ecoai_chat_${uid}`);
 
-    if (!saved) return [welcomeMessage];
+    if (!saved) return [{ ...welcomeMessage }];
 
     const parsed = JSON.parse(saved);
 
-    if (!Array.isArray(parsed)) return [welcomeMessage];
+    if (!Array.isArray(parsed)) return [{ ...welcomeMessage }];
 
     return parsed.filter(
       (message) =>
@@ -115,7 +115,7 @@ function getSavedMessages(uid) {
     );
   } catch (error) {
     console.error("Chat history loading error:", error);
-    return [welcomeMessage];
+    return [{ ...welcomeMessage }];
   }
 }
 
@@ -129,6 +129,7 @@ function AIWasteEducation({ currentUser }) {
   const [quizFinished, setQuizFinished] = useState(false);
   const [answered, setAnswered] = useState(false);
   const [feedback, setFeedback] = useState("");
+  const [answerHistory, setAnswerHistory] = useState([]);
 
   // CHAT STATES
   const [chatInput, setChatInput] = useState("");
@@ -142,9 +143,10 @@ function AIWasteEducation({ currentUser }) {
     ? `ecoscan_ecoai_chat_${currentUser.uid}`
     : null;
 
-  // LOAD CHAT HISTORY FOR CURRENT USER
+  // LOAD CHAT HISTORY
   useEffect(() => {
     setMessages(getSavedMessages(currentUser?.uid));
+    setChatError("");
   }, [currentUser?.uid]);
 
   // SAVE CHAT HISTORY
@@ -166,13 +168,7 @@ function AIWasteEducation({ currentUser }) {
   const clearChat = () => {
     if (chatLoading) return;
 
-    setMessages([
-      {
-        ...welcomeMessage,
-        timestamp: Date.now()
-      }
-    ]);
-
+    setMessages([{ ...welcomeMessage, timestamp: Date.now() }]);
     setChatError("");
 
     if (chatStorageKey) {
@@ -218,7 +214,7 @@ function AIWasteEducation({ currentUser }) {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "Authorization": `Bearer ${token}`
+            Authorization: `Bearer ${token}`
           },
           body: JSON.stringify({ question })
         }
@@ -230,7 +226,7 @@ function AIWasteEducation({ currentUser }) {
         data = await response.json();
       } catch {
         throw new Error(
-          "Server returned an invalid response. Please check the backend."
+          "Invalid server response. Please check the backend."
         );
       }
 
@@ -255,16 +251,12 @@ function AIWasteEducation({ currentUser }) {
           timestamp: Date.now()
         }
       ]);
-
     } catch (error) {
       console.error("EcoAI Error:", error);
 
       let errorMessage = error.message;
 
-      if (
-        error instanceof TypeError &&
-        error.message.toLowerCase().includes("fetch")
-      ) {
+      if (error instanceof TypeError) {
         errorMessage =
           "Cannot connect to EcoAI. Please check whether the backend is running.";
       }
@@ -275,11 +267,10 @@ function AIWasteEducation({ currentUser }) {
         ...old,
         {
           role: "assistant",
-          text: errorMessage || "Unable to connect to EcoAI. Please try again.",
+          text: errorMessage || "Unable to connect to EcoAI.",
           timestamp: Date.now()
         }
       ]);
-
     } finally {
       setChatLoading(false);
     }
@@ -290,17 +281,29 @@ function AIWasteEducation({ currentUser }) {
     if (!selectedAnswer || answered || quizFinished) return;
 
     const currentQuestion = quizQuestions[questionIndex];
-
     const correct = selectedAnswer === currentQuestion.answer;
 
     if (correct) {
       setScore((old) => old + 1);
-      setFeedback(`Correct! ${currentQuestion.explanation}`);
+      setFeedback("Correct answer! 🎉 " + currentQuestion.explanation);
     } else {
       setFeedback(
-        `Not quite. Correct answer: ${currentQuestion.answer}. ${currentQuestion.explanation}`
+        "Incorrect answer. The correct answer is: " +
+        currentQuestion.answer +
+        ". " +
+        currentQuestion.explanation
       );
     }
+
+    setAnswerHistory((old) => [
+      ...old,
+      {
+        question: currentQuestion.question,
+        selected: selectedAnswer,
+        correctAnswer: currentQuestion.answer,
+        isCorrect: correct
+      }
+    ]);
 
     setAnswered(true);
   };
@@ -327,6 +330,7 @@ function AIWasteEducation({ currentUser }) {
     setQuizFinished(false);
     setAnswered(false);
     setFeedback("");
+    setAnswerHistory([]);
   };
 
   const currentQuestion = quizQuestions[questionIndex];
@@ -334,6 +338,14 @@ function AIWasteEducation({ currentUser }) {
   const percentage = Math.round(
     (score / quizQuestions.length) * 100
   );
+
+  const questionProgress = quizFinished
+    ? 100
+    : Math.round(
+        ((questionIndex + (answered ? 1 : 0)) /
+          quizQuestions.length) *
+          100
+      );
 
   const performance =
     percentage === 100
@@ -364,9 +376,7 @@ function AIWasteEducation({ currentUser }) {
           </p>
         </div>
 
-        <div className="education-hero-icon">
-          🌍
-        </div>
+        <div className="education-hero-icon">🌍</div>
       </section>
 
       {/* WASTE LEARNING CENTRE */}
@@ -382,6 +392,7 @@ function AIWasteEducation({ currentUser }) {
           {lessons.map((lesson) => (
             <button
               key={lesson.name}
+              type="button"
               className={
                 selectedLesson.name === lesson.name
                   ? "education-category active"
@@ -429,33 +440,25 @@ function AIWasteEducation({ currentUser }) {
           <article className="education-tip-card">
             <span>🥗</span>
             <h3>Compost Organic Waste</h3>
-            <p>
-              Use suitable fruit and vegetable scraps to make compost.
-            </p>
+            <p>Use suitable fruit and vegetable scraps to make compost.</p>
           </article>
 
           <article className="education-tip-card">
             <span>🧴</span>
             <h3>Clean Recyclables</h3>
-            <p>
-              Empty and rinse containers before placing them for recycling.
-            </p>
+            <p>Empty and rinse containers before placing them for recycling.</p>
           </article>
 
           <article className="education-tip-card">
             <span>📰</span>
             <h3>Reuse Paper</h3>
-            <p>
-              Use both sides of paper and recycle clean, dry paper materials.
-            </p>
+            <p>Use both sides of paper and recycle clean, dry paper materials.</p>
           </article>
 
           <article className="education-tip-card">
             <span>🛍️</span>
             <h3>Reduce Single-use Items</h3>
-            <p>
-              Choose reusable bags and bottles whenever practical.
-            </p>
+            <p>Choose reusable bags and bottles whenever practical.</p>
           </article>
         </div>
       </section>
@@ -472,7 +475,6 @@ function AIWasteEducation({ currentUser }) {
         </div>
 
         <div className="eco-chat">
-
           <div
             className="education-heading"
             style={{
@@ -500,7 +502,7 @@ function AIWasteEducation({ currentUser }) {
           <div className="eco-chat-messages">
             {messages.map((message, index) => (
               <div
-                key={index}
+                key={`${message.timestamp}-${index}`}
                 className={`eco-chat-message ${message.role}`}
               >
                 <strong>
@@ -595,12 +597,17 @@ function AIWasteEducation({ currentUser }) {
 
           {quizFinished ? (
             <div className="eco-quiz-result">
-              <span style={{ fontSize: "42px" }}>🏆</span>
+              <span style={{ fontSize: "42px" }}>
+                {percentage >= 80 ? "🏆" : percentage >= 40 ? "🌱" : "📚"}
+              </span>
 
               <h2>Quiz Completed!</h2>
 
               <p>
-                Your Score: <strong>{score} / {quizQuestions.length}</strong>
+                Your Score:{" "}
+                <strong>
+                  {score} / {quizQuestions.length}
+                </strong>
               </p>
 
               <h2>{percentage}%</h2>
@@ -608,28 +615,50 @@ function AIWasteEducation({ currentUser }) {
               <p>Overall Performance</p>
 
               <div
-                style={{
-                  height: "12px",
-                  background: "#e5e7eb",
-                  borderRadius: "20px",
-                  overflow: "hidden",
-                  margin: "15px 0"
-                }}
+                className="quiz-progress-track"
+                style={{ marginTop: "15px" }}
               >
                 <div
-                  style={{
-                    height: "100%",
-                    width: `${percentage}%`,
-                    background: "#16a34a",
-                    borderRadius: "20px",
-                    transition: "width 0.4s"
-                  }}
+                  className="quiz-progress-fill"
+                  style={{ width: `${percentage}%` }}
                 />
               </div>
 
-              <p>{performance}</p>
+              <h3>{performance}</h3>
+
+              <p>
+                Correct answers: {score} | Incorrect answers:{" "}
+                {quizQuestions.length - score}
+              </p>
+
+              <div className="quiz-review">
+                <h3>Answer Review</h3>
+
+                {answerHistory.map((item, index) => (
+                  <div
+                    key={index}
+                    className="quiz-review-item"
+                  >
+                    <strong>
+                      {index + 1}. {item.question}
+                    </strong>
+
+                    <p>
+                      Your answer: {item.selected}{" "}
+                      {item.isCorrect ? "✓" : "✕"}
+                    </p>
+
+                    {!item.isCorrect && (
+                      <p>
+                        Correct answer: {item.correctAnswer}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
 
               <button
+                type="button"
                 className="primary-btn"
                 onClick={restartQuiz}
               >
@@ -638,9 +667,20 @@ function AIWasteEducation({ currentUser }) {
             </div>
           ) : (
             <>
-              <p className="eco-quiz-count">
-                Question {questionIndex + 1} of {quizQuestions.length}
-              </p>
+              <div className="quiz-progress-header">
+                <span>
+                  Question {questionIndex + 1} of {quizQuestions.length}
+                </span>
+
+                <strong>{questionProgress}% Completed</strong>
+              </div>
+
+              <div className="quiz-progress-track">
+                <div
+                  className="quiz-progress-fill"
+                  style={{ width: `${questionProgress}%` }}
+                />
+              </div>
 
               <h3>{currentQuestion.question}</h3>
 
@@ -660,11 +700,7 @@ function AIWasteEducation({ currentUser }) {
                       type="button"
                       disabled={answered}
                       className={
-                        isCorrect
-                          ? "eco-quiz-option selected"
-                          : isWrong
-                          ? "eco-quiz-option selected"
-                          : selectedAnswer === option
+                        isCorrect || isWrong || selectedAnswer === option
                           ? "eco-quiz-option selected"
                           : "eco-quiz-option"
                       }
@@ -683,7 +719,6 @@ function AIWasteEducation({ currentUser }) {
                       onClick={() => setSelectedAnswer(option)}
                     >
                       {option}
-
                       {isCorrect ? " ✓" : ""}
                       {isWrong ? " ✕" : ""}
                     </button>
@@ -698,9 +733,10 @@ function AIWasteEducation({ currentUser }) {
                     padding: "12px",
                     margin: "14px 0",
                     borderRadius: "10px",
-                    background: selectedAnswer === currentQuestion.answer
-                      ? "#dcfce7"
-                      : "#fee2e2",
+                    background:
+                      selectedAnswer === currentQuestion.answer
+                        ? "#dcfce7"
+                        : "#fee2e2",
                     color: "#172b20"
                   }}
                 >
@@ -732,7 +768,6 @@ function AIWasteEducation({ currentUser }) {
           )}
         </div>
       </section>
-
     </div>
   );
 }

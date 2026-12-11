@@ -1369,3 +1369,406 @@ footer {
     transition-duration: .01ms !important;
   }
 }
+
+/* AI WASTE EDUCATION */
+
+.education-page {
+  display: grid;
+  gap: 22px;
+  margin-bottom: 25px;
+}
+
+.education-hero {
+  min-height: 210px;
+  padding: 32px;
+  border-radius: 20px;
+  background: linear-gradient(115deg, #103f2b, #16834b, #26985d);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  overflow: hidden;
+}
+
+.education-tag {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #d4f4dd;
+}
+
+.education-hero h1 {
+  font-family: 'Manrope', sans-serif;
+  font-size: clamp(25px, 3vw, 36px);
+  margin: 14px 0 9px;
+}
+
+.education-hero p {
+  color: #e0f3e5;
+  font-size: 12px;
+  line-height: 1.8;
+  max-width: 520px;
+}
+
+.education-hero-icon {
+  font-size: 85px;
+}
+
+.education-section {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 25px;
+  box-shadow: var(--shadow);
+}
+
+.education-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.education-heading h2 {
+  color: #193c29;
+  font-family: 'Manrope', sans-serif;
+  font-size: 19px;
+  margin: 0 0 7px;
+}
+
+.education-heading p {
+  color: #849188;
+  font-size: 11px;
+  margin: 0;
+}
+
+.education-categories {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.education-category {
+  border: 1px solid #e4eee5;
+  background: #f8fbf8;
+  border-radius: 13px;
+  padding: 16px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  color: #31543c;
+}
+
+.education-category span {
+  font-size: 27px;
+}
+
+.education-category strong {
+  font-size: 11px;
+}
+
+.education-category:hover,
+.education-category.active {
+  border-color: #16834b;
+  background: #eaf6ed;
+  color: #105b36;
+}
+
+.education-lesson {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  margin-top: 18px;
+  padding: 22px;
+  background: #f8fbf8;
+  border: 1px solid #e5eee5;
+  border-radius: 14px;
+}
+
+.education-lesson-icon {
+  width: 58px;
+  height: 58px;
+  min-width: 58px;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  font-size: 30px;
+}
+
+.education-lesson h3 {
+  color: #176b3a;
+  margin: 0 0 9px;
+}
+
+.education-lesson p {
+  color: #647568;
+  font-size: 12px;
+  line-height: 1.7;
+  margin: 6px 0;
+}
+
+.education-tips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.education-tip-card {
+  padding: 18px;
+  border: 1px solid #e5eee5;
+  background: #f8fbf8;
+  border-radius: 14px;
+}
+
+.education-tip-card span {
+  font-size: 27px;
+}
+
+.education-tip-card h3 {
+  color: #244a33;
+  font-size: 13px;
+  margin: 12px 0 7px;
+}
+
+.education-tip-card p {
+  color: #78887e;
+  font-size: 11px;
+  line-height: 1.7;
+  margin: 0;
+}
+
+.eco-chat {
+  border: 1px solid #e5eee5;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.eco-chat-messages {
+  min-height: 180px;
+  max-height: 350px;
+  overflow-y: auto;
+  padding: 17px;
+  background: #f8fbf8;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.eco-chat-message {
+  max-width: 85%;
+  padding: 12px 15px;
+  border-radius: 12px;
+}
+
+.eco-chat-message.assistant {
+  align-self: flex-start;
+  background: #e7f5eb;
+  color: #234a32;
+}
+
+.eco-chat-message.user {
+  align-self: flex-end;
+  background: #176b3a;
+  color: white;
+}
+
+.eco-chat-message strong {
+  font-size: 11px;
+}
+
+.eco-chat-message p {
+  font-size: 12px;
+  line-height: 1.7;
+  margin: 5px 0 0;
+  white-space: pre-wrap;
+}
+
+.eco-chat-form {
+  display: flex;
+  gap: 10px;
+  padding: 13px;
+  background: white;
+}
+
+.eco-chat-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #dce9df;
+  border-radius: 9px;
+  font-size: 12px;
+}
+
+.eco-quiz {
+  background: #f8fbf8;
+  border: 1px solid #e5eee5;
+  border-radius: 14px;
+  padding: 23px;
+}
+
+.eco-quiz-count {
+  color: #16834b;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.eco-quiz h3 {
+  color: #244a33;
+  font-size: 17px;
+  margin: 12px 0 19px;
+}
+
+.eco-quiz-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+  margin-bottom: 19px;
+}
+
+.eco-quiz-option {
+  border: 1px solid #dce9df;
+  background: white;
+  color: #405448;
+  padding: 13px;
+  border-radius: 10px;
+  text-align: left;
+  font-size: 12px;
+}
+
+.eco-quiz-option:hover,
+.eco-quiz-option.selected {
+  border-color: #16834b;
+  background: #e8f5ec;
+  color: #105b36;
+}
+
+.eco-quiz-result {
+  text-align: center;
+  padding: 15px;
+}
+
+.eco-quiz-result > span {
+  font-size: 45px;
+}
+
+.eco-quiz-result h2 {
+  color: #176b3a;
+}
+
+.eco-quiz-result p {
+  color: #647568;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+@media (max-width: 850px) {
+  .education-tips {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .education-categories {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .education-section {
+    padding: 17px;
+  }
+
+  .education-hero {
+    padding: 23px;
+  }
+
+  .education-hero-icon {
+    font-size: 48px;
+  }
+
+  .education-categories {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .education-tips {
+    grid-template-columns: 1fr;
+  }
+
+  .education-lesson {
+    flex-direction: column;
+  }
+
+  .eco-quiz-options {
+    grid-template-columns: 1fr;
+  }
+
+  .eco-chat-form {
+    flex-direction: column;
+  }
+
+  .eco-chat-form button {
+    width: 100%;
+  }
+}
+
+/* ECO QUIZ IMPROVEMENTS */
+
+.quiz-progress-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  color: #647568;
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+
+.quiz-progress-header strong {
+  color: #16834b;
+}
+
+.quiz-progress-track {
+  height: 9px;
+  width: 100%;
+  background: #e2ece4;
+  border-radius: 20px;
+  overflow: hidden;
+  margin-bottom: 22px;
+}
+
+.quiz-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #16834b, #48bd76);
+  border-radius: 20px;
+  transition: width .35s ease;
+}
+
+.eco-quiz-option:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.eco-quiz-option:disabled:hover {
+  transform: none;
+}
+
+.eco-quiz-option.selected {
+  font-weight: 700;
+}
+
+.eco-quiz-result {
+  max-width: 600px;
+  margin: auto;
+}
+
+.eco-quiz-result h2 {
+  font-family: 'Manrope', sans-serif;
+  font-weight: 800;
+}
+
+.eco-quiz-result .primary-btn {
+  margin-top: 12px;
+}
+
+
