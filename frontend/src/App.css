@@ -1,4 +1,3 @@
-
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
 
 :root {
@@ -1771,4 +1770,484 @@ footer {
   margin-top: 12px;
 }
 
+/* =========================================================
+   ECOSCAN — MY COLLECTIONS & REWARDS PAGE REDESIGN
+   Append this section to the END of frontend/src/App.css
+   ========================================================= */
 
+.collections-page,
+.rewards-page {
+  padding: 30px;
+}
+
+.collection-page-heading,
+.rewards-page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 25px;
+}
+
+.collection-eyebrow,
+.rewards-eyebrow {
+  display: inline-block;
+  color: #16834b;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.35px;
+  margin-bottom: 8px;
+}
+
+.collection-page-heading h2,
+.rewards-page-heading h2 {
+  color: #173d29;
+  font-family: 'Manrope', sans-serif;
+  font-size: clamp(24px, 3vw, 30px);
+  font-weight: 800;
+  letter-spacing: -.8px;
+  margin: 0 0 7px;
+}
+
+.collection-page-heading p,
+.rewards-page-heading p {
+  color: #7b8b80;
+  font-size: 12px;
+  line-height: 1.7;
+  margin: 0;
+}
+
+.collection-heading-icon,
+.rewards-heading-icon {
+  width: 62px;
+  height: 62px;
+  flex: 0 0 62px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #dceee0;
+  border-radius: 19px;
+  background: linear-gradient(145deg, #f0faf2, #e0f2e5);
+  font-size: 29px;
+}
+
+.collection-summary {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 19px 21px;
+  margin-bottom: 25px;
+  border: 1px solid #dceee0;
+  border-radius: 16px;
+  background: linear-gradient(110deg, #f3faf4, #eaf6ed);
+}
+
+.collection-summary-icon {
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: #d9efdf;
+  font-size: 22px;
+}
+
+.collection-summary > div:nth-child(2),
+.collection-summary-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.collection-summary span {
+  color: #708477;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.collection-summary strong {
+  color: #176b3a;
+  font-family: 'Manrope', sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.collection-summary-note {
+  margin-left: auto;
+  padding-left: 18px;
+  border-left: 1px solid #d5e7d9;
+}
+
+.collection-record-list,
+.rewards-history-list {
+  display: grid;
+  gap: 11px;
+}
+
+.collection-record {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px;
+  border: 1px solid #e8efe9;
+  border-radius: 14px;
+  background: #fff;
+  transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease;
+}
+
+.collection-record:hover,
+.rewards-history-item:hover {
+  border-color: #c8e3cf;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(20, 80, 40, .06);
+}
+
+.collection-record-symbol,
+.rewards-history-icon {
+  width: 45px;
+  height: 45px;
+  flex: 0 0 45px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: #eff8f1;
+  font-size: 22px;
+}
+
+.collection-record-info,
+.rewards-history-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.collection-record-info strong,
+.rewards-history-info strong {
+  color: #294a35;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.collection-record-info span,
+.rewards-history-info span {
+  color: #8a988e;
+  font-size: 10px;
+}
+
+.collection-record-right {
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: 6px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.collection-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 9px;
+  border: 1px solid #d4ead9;
+  border-radius: 20px;
+  background: #eaf7ed;
+  color: #16713d;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.collection-record-right > strong {
+  color: #16834b;
+  font-size: 11px;
+}
+
+.rewards-total-card {
+  min-height: 205px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 29px 34px;
+  margin-bottom: 18px;
+  border-radius: 21px;
+  background:
+    radial-gradient(circle at 80% 20%, rgba(178, 240, 190, .2), transparent 28%),
+    linear-gradient(115deg, #103f2b 0%, #147546 58%, #21945a 100%);
+  box-shadow: 0 14px 32px rgba(18, 94, 53, .16);
+  color: white;
+}
+
+.rewards-total-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.rewards-total-label {
+  color: #d1efda;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.25px;
+}
+
+.rewards-total-content > strong {
+  color: #fff;
+  font-family: 'Manrope', sans-serif;
+  font-size: clamp(42px, 6vw, 59px);
+  font-weight: 800;
+  letter-spacing: -2px;
+  line-height: 1.15;
+  margin: 10px 0 5px;
+}
+
+.rewards-total-caption {
+  color: #d7efde;
+  font-size: 11px;
+}
+
+.rewards-total-star {
+  position: relative;
+  z-index: 2;
+  width: 86px;
+  height: 86px;
+  flex: 0 0 86px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.23);
+  border-radius: 25px;
+  background: rgba(255,255,255,.13);
+  font-size: 43px;
+  filter: drop-shadow(0 8px 14px rgba(0,0,0,.15));
+}
+
+.rewards-card-decoration {
+  position: absolute;
+  z-index: 1;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.rewards-card-decoration-one {
+  width: 260px;
+  height: 260px;
+  right: 8%;
+  top: -175px;
+}
+
+.rewards-card-decoration-two {
+  width: 190px;
+  height: 190px;
+  right: -3%;
+  bottom: -145px;
+}
+
+.rewards-info-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 28px;
+  border: 1px solid #dcecdf;
+  border-radius: 13px;
+  background: #f3faf4;
+}
+
+.rewards-info-strip > span {
+  font-size: 21px;
+  flex: 0 0 auto;
+}
+
+.rewards-info-strip p {
+  color: #617568;
+  font-size: 11px;
+  line-height: 1.7;
+  margin: 0;
+}
+
+.rewards-history-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.rewards-history-heading h3 {
+  color: #1d422d;
+  font-family: 'Manrope', sans-serif;
+  font-size: 17px;
+  margin: 0 0 5px;
+}
+
+.rewards-history-heading p {
+  color: #849188;
+  font-size: 10px;
+  margin: 0;
+}
+
+.rewards-history-heading > span {
+  padding: 7px 10px;
+  border-radius: 20px;
+  background: #edf7ef;
+  color: #277347;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .5px;
+  white-space: nowrap;
+}
+
+.rewards-history-item {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px;
+  border: 1px solid #e8efe9;
+  border-radius: 14px;
+  background: #fff;
+  transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease;
+}
+
+.rewards-history-points {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  margin-left: auto;
+  color: #16834b;
+  font-family: 'Manrope', sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.rewards-history-points small {
+  color: #8a988e;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 8px;
+  letter-spacing: .8px;
+}
+
+@media (max-width: 650px) {
+  .collections-page,
+  .rewards-page {
+    padding: 19px;
+  }
+
+  .collection-page-heading,
+  .rewards-page-heading {
+    margin-bottom: 19px;
+  }
+
+  .collection-heading-icon,
+  .rewards-heading-icon {
+    width: 49px;
+    height: 49px;
+    flex-basis: 49px;
+    border-radius: 15px;
+    font-size: 23px;
+  }
+
+  .collection-summary {
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .collection-summary-icon {
+    width: 39px;
+    height: 39px;
+    flex-basis: 39px;
+    font-size: 19px;
+  }
+
+  .collection-summary strong {
+    font-size: 18px;
+  }
+
+  .collection-summary-note {
+    padding-left: 10px;
+  }
+
+  .collection-record {
+    gap: 9px;
+    padding: 11px 9px;
+  }
+
+  .collection-record-symbol,
+  .rewards-history-icon {
+    width: 38px;
+    height: 38px;
+    flex-basis: 38px;
+    font-size: 19px;
+  }
+
+  .collection-record-info strong,
+  .rewards-history-info strong {
+    font-size: 11px;
+  }
+
+  .collection-record-info span,
+  .rewards-history-info span {
+    font-size: 9px;
+  }
+
+  .collection-verified {
+    padding: 5px 7px;
+    font-size: 8px;
+  }
+
+  .collection-record-right > strong {
+    font-size: 9px;
+  }
+
+  .rewards-total-card {
+    min-height: 175px;
+    padding: 23px 20px;
+    border-radius: 17px;
+  }
+
+  .rewards-total-star {
+    width: 58px;
+    height: 58px;
+    flex-basis: 58px;
+    border-radius: 18px;
+    font-size: 29px;
+  }
+
+  .rewards-total-label {
+    font-size: 8px;
+  }
+
+  .rewards-history-item {
+    gap: 9px;
+    padding: 11px 9px;
+  }
+
+  .rewards-history-points {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 390px) {
+  .collection-summary {
+    flex-wrap: wrap;
+  }
+
+  .collection-summary-note {
+    width: 100%;
+    margin-left: 49px;
+    padding: 8px 0 0;
+    border-left: 0;
+    border-top: 1px solid #d5e7d9;
+  }
+
+  .collection-record-right {
+    gap: 4px;
+  }
+}

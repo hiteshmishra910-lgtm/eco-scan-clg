@@ -1354,11 +1354,27 @@ function App() {
 
         {/* MY COLLECTIONS */}
         {active === "My Collections" && (
-          <section className="panel page-panel">
-            <h2>My Collections</h2>
-            <p>
-              Only collections verified by a collector are shown here.
-            </p>
+          <section className="panel page-panel collections-page">
+            <div className="collection-page-heading">
+              <div>
+                <span className="collection-eyebrow">YOUR COLLECTION ACTIVITY</span>
+                <h2>My Collections</h2>
+                <p>Every collection confirmed by your EcoScan collector.</p>
+              </div>
+              <div className="collection-heading-icon">🚛</div>
+            </div>
+
+            <div className="collection-summary">
+              <div className="collection-summary-icon">♻️</div>
+              <div>
+                <span>Verified collections</span>
+                <strong>{verifiedScans.length}</strong>
+              </div>
+              <div className="collection-summary-note">
+                <span>Reward points earned</span>
+                <strong>⭐ {totalPoints}</strong>
+              </div>
+            </div>
 
             {historyLoading ? (
               <div className="empty-state">
@@ -1378,17 +1394,24 @@ function App() {
                 </p>
               </div>
             ) : (
-              <div className="scan-history-list">
+              <div className="collection-record-list">
                 {verifiedScans.map((scan) => (
-                  <div className="category" key={scan.id}>
-                    <div>
-                      <strong>{scan.category}</strong>
-                      <small style={{ display: "block" }}>
-                        {formatDate(scan.createdAt)}
-                      </small>
+                  <div className="collection-record" key={scan.id}>
+                    <div className="collection-record-symbol">
+                      {scan.category === "Wet Waste" ? "🥬" :
+                        scan.category === "Dry Waste" ? "📄" :
+                          scan.category === "Plastic" ? "🥤" :
+                            scan.category === "Metal" ? "🥫" :
+                              scan.category === "Paper" ? "📦" : "♻️"}
                     </div>
-
-                    <b>Verified</b>
+                    <div className="collection-record-info">
+                      <strong>{scan.category || "Waste collection"}</strong>
+                      <span>{formatDate(scan.createdAt)}</span>
+                    </div>
+                    <div className="collection-record-right">
+                      <span className="collection-verified">✓ Verified</span>
+                      <strong>+{Number(scan.points) || 0} pts</strong>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1398,18 +1421,41 @@ function App() {
 
         {/* REWARDS */}
         {active === "Rewards" && (
-          <section className="panel page-panel">
-            <h2>My Rewards</h2>
-
-            <div className="stat-card">
-              <span>⭐</span>
-              <p>Total Verified Reward Points</p>
-              <h2>{totalPoints}</h2>
+          <section className="panel page-panel rewards-page">
+            <div className="rewards-page-heading">
+              <div>
+                <span className="rewards-eyebrow">YOUR ECO IMPACT</span>
+                <h2>My Rewards</h2>
+                <p>Earn points every time a collector verifies your waste collection.</p>
+              </div>
+              <div className="rewards-heading-icon">🏆</div>
             </div>
 
-            <p style={{ marginTop: 20 }}>
-              Points are added only after a collector verifies a collection.
-            </p>
+            <div className="rewards-total-card">
+              <div className="rewards-total-content">
+                <span className="rewards-total-label">TOTAL VERIFIED REWARD POINTS</span>
+                <strong>{totalPoints.toLocaleString("en-IN")}</strong>
+                <span className="rewards-total-caption">
+                  From {verifiedScans.length} verified {verifiedScans.length === 1 ? "collection" : "collections"}
+                </span>
+              </div>
+              <div className="rewards-total-star">⭐</div>
+              <div className="rewards-card-decoration rewards-card-decoration-one" />
+              <div className="rewards-card-decoration rewards-card-decoration-two" />
+            </div>
+
+            <div className="rewards-info-strip">
+              <span>🌱</span>
+              <p>Points are added only after a collector verifies a collection. Pending scans do not earn points yet.</p>
+            </div>
+
+            <div className="rewards-history-heading">
+              <div>
+                <h3>Points History</h3>
+                <p>Your reward points from verified collections</p>
+              </div>
+              <span>{verifiedScans.length} RECORDS</span>
+            </div>
 
             {historyLoading ? (
               <div className="empty-state">
@@ -1429,17 +1475,18 @@ function App() {
                 </p>
               </div>
             ) : (
-              <div className="scan-history-list">
+              <div className="rewards-history-list">
                 {verifiedScans.map((scan) => (
-                  <div className="category" key={scan.id}>
-                    <div>
-                      <strong>{scan.category}</strong>
-                      <small style={{ display: "block" }}>
-                        {formatDate(scan.createdAt)}
-                      </small>
+                  <div className="rewards-history-item" key={scan.id}>
+                    <div className="rewards-history-icon">🌿</div>
+                    <div className="rewards-history-info">
+                      <strong>{scan.category || "Waste collection"}</strong>
+                      <span>{formatDate(scan.createdAt)}</span>
                     </div>
-
-                    <b>+{Number(scan.points) || 0} points</b>
+                    <div className="rewards-history-points">
+                      +{Number(scan.points) || 0}
+                      <small>POINTS</small>
+                    </div>
                   </div>
                 ))}
               </div>
