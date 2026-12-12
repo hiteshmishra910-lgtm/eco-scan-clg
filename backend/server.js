@@ -159,7 +159,7 @@ async function verifyCollector(req, res, next) {
   } catch (error) {
     console.error("Collector auth:", error.message);
 
-    res.status(401).json({
+    return res.status(401).json({
       success: false,
       message: "Authentication failed. Please login again."
     });
@@ -197,7 +197,7 @@ async function verifyAdmin(req, res, next) {
   } catch (error) {
     console.error("Admin auth:", error.message);
 
-    res.status(401).json({
+    return res.status(401).json({
       success: false,
       message: "Admin authentication failed."
     });
@@ -410,7 +410,6 @@ Return only JSON:
 
 app.post("/api/ai-education", async (req, res) => {
   try {
-    // Firebase authentication
     const header = req.headers.authorization || "";
 
     if (!header.startsWith("Bearer ")) {
@@ -422,7 +421,6 @@ app.post("/api/ai-education", async (req, res) => {
 
     await getAuth().verifyIdToken(header.split(" ")[1]);
 
-    // Validate question
     const question = String(req.body.question || "").trim();
 
     if (!question) {
@@ -474,7 +472,6 @@ Instructions:
 User question: ${question}
 `;
 
-    // Primary and fallback models
     const models = [
       "gemini-3.8-flash",
       "gemini-3.5-flash-lite"
@@ -616,7 +613,7 @@ app.get(
           new Date(a.createdAt || 0)
       );
 
-      res.json({
+      return res.json({
         success: true,
         requests: validRequests
       });
@@ -624,7 +621,7 @@ app.get(
     } catch (error) {
       console.error("Pending requests:", error.message);
 
-      res.status(500).json({
+      return res.status(500).json({
         success: false,
         message: "Could not load pending requests."
       });
@@ -679,7 +676,7 @@ app.get(
           new Date(a.verifiedAt || 0)
       );
 
-      res.json({
+      return res.json({
         success: true,
         collections: validCollections
       });
@@ -687,7 +684,7 @@ app.get(
     } catch (error) {
       console.error("Collection history:", error.message);
 
-      res.status(500).json({
+      return res.status(500).json({
         success: false,
         message: "Could not load collection history."
       });
@@ -767,7 +764,7 @@ app.post(
         }
       );
 
-      res.json({
+      return res.json({
         success: true,
         message: "Collection verified successfully.",
         pointsAwarded: result.points
@@ -790,7 +787,7 @@ app.post(
         });
       }
 
-      res.status(500).json({
+      return res.status(500).json({
         success: false,
         message: "Could not verify collection."
       });
@@ -817,7 +814,7 @@ app.get("/api/leaderboard-debug", async (req, res) => {
       return parent && parent.parent.id === "users";
     });
 
-    res.json({
+    return res.json({
       success: true,
       totalScans: snapshot.size,
       verifiedScans: verified.length,
@@ -828,7 +825,7 @@ app.get("/api/leaderboard-debug", async (req, res) => {
   } catch (error) {
     console.error("Leaderboard debug:", error.message);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Could not inspect leaderboard data."
     });
@@ -1015,7 +1012,7 @@ app.get("/api/leaderboard", async (req, res) => {
 
     const authError = String(error.code || "").startsWith("auth/");
 
-    res.status(authError ? 401 : 500).json({
+    return res.status(authError ? 401 : 500).json({
       success: false,
       message: authError
         ? "Session expired. Please login again."
@@ -1131,9 +1128,614 @@ app.get(
     } catch (error) {
       console.error("Admin dashboard:", error.message);
 
-      res.status(500).json({
+      return res.status(500).json({
         success: false,
         message: "Could not load Admin Dashboard."
+      });
+    }
+  }
+);
+
+/* ----------------------------------
+   WASTE PICKUP SCHEDULING
+---------------------------------- */
+
+// ----------------------------------
+// VERIFY AUTHENTICATED RESIDENT
+// ----------------------------------
+
+async function verifyResident(req, res, next) {
+  try {
+    const header = req.headers.authorization || "";
+
+    if (!header.startsWith("Bearer ")) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication token required."
+      });
+    }
+
+    const decoded = await getAuth().verifyIdToken(
+      header.split(" ")[1]
+    );
+
+    const userDoc = await adminDb
+      .collection("users")
+      .doc(decoded.uid)
+      .get();
+
+    const role = String(
+      userDoc.data()?.role || "resident"
+    ).toLowerCase();
+
+    if (
+      role !== "resident" ||
+      getCollectorUIDs().includes(decoded.uid) ||
+      decoded.uid === (process.env.ADMIN_UID || "").trim()
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Only residents can perform this action."
+      });
+    }
+
+    req.residentUid = decoded.uid;
+    return next();
+
+  } catch (error) {
+    console.error("Resident auth:", error.message);
+
+    return res.status(401).json({
+      success: false,
+      message: "Authentication failed."
+    });
+  }
+}
+
+// ----------------------------------
+// FORMAT PICKUP DOCUMENT
+// ----------------------------------
+
+function formatPickup(doc) {
+  const data = doc.data();
+
+  return {
+    id: doc.id,
+    ...data,
+    createdAt: formatTimestamp(data.createdAt),
+    updatedAt: formatTimestamp(data.updatedAt),
+    assignedAt: formatTimestamp(data.assignedAt),
+    completedAt: formatTimestamp(data.completedAt)
+  };
+}
+
+// ----------------------------------
+// 1. RESIDENT: CREATE PICKUP REQUEST
+// ----------------------------------
+
+app.post(
+  "/api/pickups",
+  verifyResident,
+  async (req, res) => {
+    try {
+      const {
+        address,
+        wasteType,
+        preferredDate,
+        timeSlot,
+        notes
+      } = req.body;
+
+      if (
+        typeof address !== "string" ||
+        !address.trim() ||
+        address.trim().length > 300
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Please enter a valid pickup address."
+        });
+      }
+
+      const allowedWasteTypes = [
+        "Wet Waste",
+        "Dry Waste",
+        "Plastic",
+        "Metal",
+        "Paper",
+        "Mixed Waste"
+      ];
+
+      if (!allowedWasteTypes.includes(wasteType)) {
+        return res.status(400).json({
+          success: false,
+          message: "Please select a valid waste category."
+        });
+      }
+
+      // DATE VALIDATION
+
+      if (
+        typeof preferredDate !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(preferredDate)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Please select a valid pickup date."
+        });
+      }
+
+      const [year, month, day] = preferredDate
+        .split("-")
+        .map(Number);
+
+      const date = new Date(
+        Date.UTC(year, month - 1, day)
+      );
+
+      const isValidDate =
+        date.getUTCFullYear() === year &&
+        date.getUTCMonth() === month - 1 &&
+        date.getUTCDate() === day;
+
+      const todayIST = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).format(new Date());
+
+      if (!isValidDate || preferredDate < todayIST) {
+        return res.status(400).json({
+          success: false,
+          message: "Pickup date cannot be in the past."
+        });
+      }
+
+      const allowedSlots = [
+        "Morning (8 AM - 12 PM)",
+        "Afternoon (12 PM - 4 PM)",
+        "Evening (4 PM - 7 PM)"
+      ];
+
+      if (!allowedSlots.includes(timeSlot)) {
+        return res.status(400).json({
+          success: false,
+          message: "Please select a valid time slot."
+        });
+      }
+
+      const cleanNotes = String(notes || "").trim();
+
+      if (cleanNotes.length > 500) {
+        return res.status(400).json({
+          success: false,
+          message: "Notes cannot exceed 500 characters."
+        });
+      }
+
+      const resident = await getResidentDetails(req.residentUid);
+
+      const pickupRef = adminDb
+        .collection("pickupRequests")
+        .doc();
+
+      await pickupRef.set({
+        residentUid: req.residentUid,
+        residentName: resident.residentName,
+        address: address.trim(),
+        wasteType,
+        preferredDate,
+        timeSlot,
+        notes: cleanNotes,
+        status: "pending",
+        collectorUid: null,
+        collectorName: null,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp()
+      });
+
+      return res.status(201).json({
+        success: true,
+        message: "Pickup request created successfully.",
+        requestId: pickupRef.id
+      });
+
+    } catch (error) {
+      console.error("Create pickup:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Could not create pickup request."
+      });
+    }
+  }
+);
+
+// ----------------------------------
+// 2. RESIDENT: VIEW OWN PICKUP REQUESTS
+// ----------------------------------
+
+app.get(
+  "/api/pickups/my",
+  verifyResident,
+  async (req, res) => {
+    try {
+      const snapshot = await adminDb
+        .collection("pickupRequests")
+        .where("residentUid", "==", req.residentUid)
+        .get();
+
+      const requests = snapshot.docs
+        .map(formatPickup)
+        .sort((a, b) =>
+          String(b.createdAt || "").localeCompare(
+            String(a.createdAt || "")
+          )
+        );
+
+      return res.json({
+        success: true,
+        requests
+      });
+
+    } catch (error) {
+      console.error("Resident pickups:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Could not load your pickup requests."
+      });
+    }
+  }
+);
+
+// ----------------------------------
+// 3. RESIDENT: CANCEL OWN PENDING REQUEST
+// ----------------------------------
+
+app.patch(
+  "/api/pickups/:id/cancel",
+  verifyResident,
+  async (req, res) => {
+    try {
+      const pickupRef = adminDb
+        .collection("pickupRequests")
+        .doc(req.params.id);
+
+      await adminDb.runTransaction(async transaction => {
+        const snapshot = await transaction.get(pickupRef);
+
+        if (!snapshot.exists) {
+          throw new Error("PICKUP_NOT_FOUND");
+        }
+
+        const data = snapshot.data();
+
+        if (data.residentUid !== req.residentUid) {
+          throw new Error("NOT_OWNER");
+        }
+
+        if (data.status !== "pending") {
+          throw new Error("CANNOT_CANCEL");
+        }
+
+        transaction.update(pickupRef, {
+          status: "cancelled",
+          updatedAt: FieldValue.serverTimestamp()
+        });
+      });
+
+      return res.json({
+        success: true,
+        message: "Pickup request cancelled."
+      });
+
+    } catch (error) {
+      const messages = {
+        PICKUP_NOT_FOUND: [404, "Pickup request not found."],
+        NOT_OWNER: [403, "You cannot cancel this request."],
+        CANNOT_CANCEL: [409, "Only pending requests can be cancelled."]
+      };
+
+      const result = messages[error.message];
+
+      return res.status(result?.[0] || 500).json({
+        success: false,
+        message: result?.[1] || "Could not cancel pickup request."
+      });
+    }
+  }
+);
+
+// ----------------------------------
+// 4. ADMIN: VIEW ALL PICKUP REQUESTS
+// ----------------------------------
+
+app.get(
+  "/api/admin/pickups",
+  verifyAdmin,
+  async (req, res) => {
+    try {
+      const snapshot = await adminDb
+        .collection("pickupRequests")
+        .get();
+
+      const requests = snapshot.docs
+        .map(formatPickup)
+        .sort((a, b) =>
+          String(b.createdAt || "").localeCompare(
+            String(a.createdAt || "")
+          )
+        );
+
+      return res.json({
+        success: true,
+        requests
+      });
+
+    } catch (error) {
+      console.error("Admin pickups:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Could not load pickup requests."
+      });
+    }
+  }
+);
+
+// ----------------------------------
+// 5. ADMIN: GET AVAILABLE COLLECTORS
+// ----------------------------------
+
+app.get(
+  "/api/admin/collectors",
+  verifyAdmin,
+  async (req, res) => {
+    try {
+      const collectors = await Promise.all(
+        getCollectorUIDs().map(async uid => {
+          try {
+            const [userDoc, authUser] = await Promise.all([
+              adminDb.collection("users").doc(uid).get(),
+              getAuth().getUser(uid)
+            ]);
+
+            const data = userDoc.exists ? userDoc.data() : {};
+
+            return {
+              uid,
+              name:
+                data.name ||
+                data.fullName ||
+                data.displayName ||
+                authUser.displayName ||
+                "Collector",
+              email: authUser.email || ""
+            };
+
+          } catch (error) {
+            console.error("Collector lookup:", error.message);
+            return null;
+          }
+        })
+      );
+
+      return res.json({
+        success: true,
+        collectors: collectors.filter(Boolean)
+      });
+
+    } catch (error) {
+      console.error("Load collectors:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Could not load collectors."
+      });
+    }
+  }
+);
+
+// ----------------------------------
+// 6. ADMIN: ASSIGN COLLECTOR
+// ----------------------------------
+
+app.patch(
+  "/api/admin/pickups/:id/assign",
+  verifyAdmin,
+  async (req, res) => {
+    try {
+      const collectorUid = String(
+        req.body.collectorUid || ""
+      ).trim();
+
+      if (!getCollectorUIDs().includes(collectorUid)) {
+        return res.status(400).json({
+          success: false,
+          message: "Please select a registered EcoScan collector."
+        });
+      }
+
+      const collectorDoc = await adminDb
+        .collection("users")
+        .doc(collectorUid)
+        .get();
+
+      const collectorAuth = await getAuth().getUser(collectorUid);
+
+      const collectorData = collectorDoc.exists
+        ? collectorDoc.data()
+        : {};
+
+      const collectorName =
+        collectorData.name ||
+        collectorData.fullName ||
+        collectorData.displayName ||
+        collectorAuth.displayName ||
+        "Collector";
+
+      const pickupRef = adminDb
+        .collection("pickupRequests")
+        .doc(req.params.id);
+
+      await adminDb.runTransaction(async transaction => {
+        const snapshot = await transaction.get(pickupRef);
+
+        if (!snapshot.exists) {
+          throw new Error("PICKUP_NOT_FOUND");
+        }
+
+        if (snapshot.data().status !== "pending") {
+          throw new Error("NOT_PENDING");
+        }
+
+        transaction.update(pickupRef, {
+          collectorUid,
+          collectorName,
+          status: "assigned",
+          assignedAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp()
+        });
+      });
+
+      return res.json({
+        success: true,
+        message: "Collector assigned successfully."
+      });
+
+    } catch (error) {
+      if (error.message === "PICKUP_NOT_FOUND") {
+        return res.status(404).json({
+          success: false,
+          message: "Pickup request not found."
+        });
+      }
+
+      if (error.message === "NOT_PENDING") {
+        return res.status(409).json({
+          success: false,
+          message: "This pickup request is no longer pending."
+        });
+      }
+
+      console.error("Assign collector:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Could not assign collector."
+      });
+    }
+  }
+);
+
+// ----------------------------------
+// 7. COLLECTOR: VIEW ASSIGNED PICKUPS
+// ----------------------------------
+
+app.get(
+  "/api/collector/pickups",
+  verifyCollector,
+  async (req, res) => {
+    try {
+      const snapshot = await adminDb
+        .collection("pickupRequests")
+        .where("collectorUid", "==", req.collectorUid)
+        .get();
+
+      const requests = snapshot.docs
+        .map(formatPickup)
+        .sort((a, b) =>
+          String(b.createdAt || "").localeCompare(
+            String(a.createdAt || "")
+          )
+        );
+
+      return res.json({
+        success: true,
+        requests
+      });
+
+    } catch (error) {
+      console.error("Collector pickups:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Could not load assigned pickups."
+      });
+    }
+  }
+);
+
+// ----------------------------------
+// 8. COLLECTOR: UPDATE PICKUP STATUS
+// ----------------------------------
+
+app.patch(
+  "/api/collector/pickups/:id/status",
+  verifyCollector,
+  async (req, res) => {
+    try {
+      const nextStatus = String(req.body.status || "");
+
+      const allowedTransitions = {
+        assigned: ["in_progress"],
+        in_progress: ["completed"]
+      };
+
+      const pickupRef = adminDb
+        .collection("pickupRequests")
+        .doc(req.params.id);
+
+      await adminDb.runTransaction(async transaction => {
+        const snapshot = await transaction.get(pickupRef);
+
+        if (!snapshot.exists) {
+          throw new Error("PICKUP_NOT_FOUND");
+        }
+
+        const data = snapshot.data();
+
+        if (data.collectorUid !== req.collectorUid) {
+          throw new Error("NOT_ASSIGNED");
+        }
+
+        const allowed = allowedTransitions[data.status] || [];
+
+        if (!allowed.includes(nextStatus)) {
+          throw new Error("INVALID_STATUS");
+        }
+
+        const updates = {
+          status: nextStatus,
+          updatedAt: FieldValue.serverTimestamp()
+        };
+
+        if (nextStatus === "completed") {
+          updates.completedAt = FieldValue.serverTimestamp();
+        }
+
+        transaction.update(pickupRef, updates);
+      });
+
+      return res.json({
+        success: true,
+        message: "Pickup status updated successfully."
+      });
+
+    } catch (error) {
+      const errors = {
+        PICKUP_NOT_FOUND: [404, "Pickup request not found."],
+        NOT_ASSIGNED: [403, "This pickup is not assigned to you."],
+        INVALID_STATUS: [409, "This status change is not allowed."]
+      };
+
+      const result = errors[error.message];
+
+      return res.status(result?.[0] || 500).json({
+        success: false,
+        message: result?.[1] || "Could not update pickup status."
       });
     }
   }
@@ -1152,21 +1754,23 @@ app.use((error, req, res, next) => {
   }
 
   if (error) {
+    console.error("Backend error:", error.message);
+
     return res.status(400).json({
       success: false,
       message: error.message || "Something went wrong."
     });
   }
 
-  next();
+  return next();
 });
 
 // ----------------------------------
-// START SERVER
+// SERVER START
 // ----------------------------------
 
 const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
-  console.log(`EcoScan Backend running on port ${PORT}`);
+  console.log(`EcoScan backend running on port ${PORT}`);
 });

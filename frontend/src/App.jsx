@@ -91,7 +91,9 @@ function ResidentNotifications({ currentUser }) {
       },
       (err) => {
         console.error("Notification listener error:", err);
-        setError("Unable to load notifications. Please check your connection or Firestore rules.");
+        setError(
+          "Unable to load notifications. Please check your connection or Firestore rules."
+        );
         setLoading(false);
       }
     );
@@ -279,6 +281,22 @@ function App() {
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
   const [leaderboardError, setLeaderboardError] = useState("");
   const [leaderboardRefresh, setLeaderboardRefresh] = useState(0);
+
+  // Pickup Scheduling states
+  const [pickupRequests, setPickupRequests] = useState([]);
+  const [pickupLoading, setPickupLoading] = useState(false);
+  const [pickupSubmitting, setPickupSubmitting] = useState(false);
+  const [pickupError, setPickupError] = useState("");
+  const [pickupNotice, setPickupNotice] = useState("");
+  const [pickupRefresh, setPickupRefresh] = useState(0);
+
+  const [pickupForm, setPickupForm] = useState({
+    address: "",
+    wasteType: "Mixed Waste",
+    preferredDate: "",
+    timeSlot: "Morning (8 AM - 12 PM)",
+    notes: ""
+  });
 
   // Firebase authentication
   useEffect(() => {
@@ -647,6 +665,72 @@ function App() {
     leaderboardRefresh
   ]);
 
+  // Load resident pickup requests
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadPickupRequests() {
+      if (
+        !currentUser ||
+        selectedRole !== "resident" ||
+        active !== "Pickup Scheduling"
+      ) {
+        return;
+      }
+
+      setPickupLoading(true);
+      setPickupError("");
+
+      try {
+        const token = await currentUser.getIdToken();
+
+        const response = await fetch(
+          "http://localhost:5000/api/pickups/my",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(
+            data.message || "Unable to load pickup requests."
+          );
+        }
+
+        if (!cancelled) {
+          setPickupRequests(
+            Array.isArray(data.requests) ? data.requests : []
+          );
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setPickupError(
+            error.message || "Unable to load pickup requests."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setPickupLoading(false);
+        }
+      }
+    }
+
+    loadPickupRequests();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    active,
+    currentUser?.uid,
+    selectedRole,
+    pickupRefresh
+  ]);
+
   // Revoke old preview URL
   useEffect(() => {
     return () => {
@@ -736,6 +820,102 @@ function App() {
     year: "numeric"
   });
 
+  // Submit pickup request
+  const handlePickupSubmit = async (e) => {
+    e.preventDefault();
+
+    setPickupSubmitting(true);
+    setPickupError("");
+    setPickupNotice("");
+
+    try {
+      const token = await currentUser.getIdToken();
+
+      const response = await fetch(
+        "http://localhost:5000/api/pickups",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify(pickupForm)
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.message || "Unable to submit pickup request."
+        );
+      }
+
+      setPickupNotice("Pickup request submitted successfully!");
+
+      setPickupForm({
+        address: "",
+        wasteType: "Mixed Waste",
+        preferredDate: "",
+        timeSlot: "Morning (8 AM - 12 PM)",
+        notes: ""
+      });
+
+      setPickupRefresh((value) => value + 1);
+    } catch (error) {
+      setPickupError(
+        error.message || "Unable to submit pickup request."
+      );
+    } finally {
+      setPickupSubmitting(false);
+    }
+  };
+
+  // Cancel pending pickup request
+  const handleCancelPickup = async (requestId) => {
+    setPickupError("");
+    setPickupNotice("");
+
+    try {
+      const token = await currentUser.getIdToken();
+
+      const response = await fetch(
+        `http://localhost:5000/api/pickups/${requestId}/cancel`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.message || "Unable to cancel pickup request."
+        );
+      }
+
+      setPickupNotice("Pickup request cancelled.");
+      setPickupRefresh((value) => value + 1);
+    } catch (error) {
+      setPickupError(
+        error.message || "Unable to cancel pickup request."
+      );
+    }
+  };
+
+  // Local date for date input
+  const getTodayLocalDate = () => {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, "0");
+    const day = String(today.getDate()).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
+  };
+
   // Logout
   const handleLogout = async () => {
     stopLiveCamera();
@@ -746,6 +926,7 @@ function App() {
       setActive("Dashboard");
       setScanHistory([]);
       setLeaderboard([]);
+      setPickupRequests([]);
       setSelectedRole("resident");
       setIsCollector(false);
       setIsAdmin(false);
@@ -873,6 +1054,7 @@ function App() {
     "Dashboard",
     "AI Waste Scanner",
     "AI Waste Education",
+    "Pickup Scheduling",
     "My Collections",
     "Rewards",
     "Leaderboard",
@@ -989,10 +1171,11 @@ function App() {
                 {item === "Dashboard" ? "▦" :
                   item === "AI Waste Scanner" ? "⌕" :
                     item === "AI Waste Education" ? "🌱" :
-                      item === "My Collections" ? "♧" :
-                        item === "Rewards" ? "★" :
-                          item === "Leaderboard" ? "♛" :
-                            item === "Monthly Eco Report" ? "📊" : "♙"}
+                      item === "Pickup Scheduling" ? "🚛" :
+                        item === "My Collections" ? "♧" :
+                          item === "Rewards" ? "★" :
+                            item === "Leaderboard" ? "♛" :
+                              item === "Monthly Eco Report" ? "📊" : "♙"}
               </span>
               {item}
             </button>
@@ -1024,8 +1207,8 @@ function App() {
 
             <div className="user">
               <div className="avatar">
-              {(currentUser.displayName || currentUser.email || "R")[0].toUpperCase()}
-            </div>
+                {(currentUser.displayName || currentUser.email || "R")[0].toUpperCase()}
+              </div>
 
               <div>
                 <strong>
@@ -1350,6 +1533,247 @@ function App() {
         {/* AI WASTE EDUCATION */}
         {active === "AI Waste Education" && (
           <AIWasteEducation currentUser={currentUser} />
+        )}
+
+        {/* PICKUP SCHEDULING */}
+        {active === "Pickup Scheduling" && (
+          <section className="panel page-panel pickup-page">
+            <div className="pickup-heading">
+              <div>
+                <span className="tag">♻ RESIDENT SERVICES</span>
+                <h2>Waste Pickup Scheduling</h2>
+                <p>
+                  Schedule a waste pickup from your home.
+                  Admin will review your request and assign a Collector.
+                </p>
+              </div>
+              <div className="pickup-heading-icon">🚛</div>
+            </div>
+
+            <div className="pickup-info-strip">
+              <span>🌱</span>
+              <p>
+                Submit your pickup details. You can track the request
+                and assigned Collector below.
+              </p>
+            </div>
+
+            <div className="pickup-form-card">
+              <h3>Schedule a New Pickup</h3>
+              <p>Enter the details of your waste collection request.</p>
+
+              <form onSubmit={handlePickupSubmit}>
+                <div className="pickup-form-grid">
+                  <div className="pickup-field pickup-full">
+                    <label>Pickup Address *</label>
+                    <input
+                      type="text"
+                      maxLength={300}
+                      required
+                      placeholder="Enter your complete pickup address"
+                      value={pickupForm.address}
+                      onChange={(e) =>
+                        setPickupForm({
+                          ...pickupForm,
+                          address: e.target.value
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div className="pickup-field">
+                    <label>Waste Type *</label>
+                    <select
+                      required
+                      value={pickupForm.wasteType}
+                      onChange={(e) =>
+                        setPickupForm({
+                          ...pickupForm,
+                          wasteType: e.target.value
+                        })
+                      }
+                    >
+                      {[
+                        "Wet Waste",
+                        "Dry Waste",
+                        "Plastic",
+                        "Metal",
+                        "Paper",
+                        "Mixed Waste"
+                      ].map((type) => (
+                        <option key={type} value={type}>
+                          {type}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="pickup-field">
+                    <label>Preferred Date *</label>
+                    <input
+                      type="date"
+                      required
+                      min={getTodayLocalDate()}
+                      value={pickupForm.preferredDate}
+                      onChange={(e) =>
+                        setPickupForm({
+                          ...pickupForm,
+                          preferredDate: e.target.value
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div className="pickup-field pickup-full">
+                    <label>Preferred Time Slot *</label>
+                    <select
+                      required
+                      value={pickupForm.timeSlot}
+                      onChange={(e) =>
+                        setPickupForm({
+                          ...pickupForm,
+                          timeSlot: e.target.value
+                        })
+                      }
+                    >
+                      <option>Morning (8 AM - 12 PM)</option>
+                      <option>Afternoon (12 PM - 4 PM)</option>
+                      <option>Evening (4 PM - 7 PM)</option>
+                    </select>
+                  </div>
+
+                  <div className="pickup-field pickup-full">
+                    <label>Additional Notes</label>
+                    <textarea
+                      maxLength={500}
+                      rows={4}
+                      placeholder="Any additional instructions (optional)"
+                      value={pickupForm.notes}
+                      onChange={(e) =>
+                        setPickupForm({
+                          ...pickupForm,
+                          notes: e.target.value
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="primary-btn"
+                  disabled={pickupSubmitting}
+                >
+                  {pickupSubmitting
+                    ? "Submitting..."
+                    : "🚛 Submit Pickup Request"}
+                </button>
+              </form>
+
+              {pickupError && (
+                <p className="pickup-error" role="alert">
+                  {pickupError}
+                </p>
+              )}
+
+              {pickupNotice && (
+                <p className="pickup-success" role="status">
+                  ✓ {pickupNotice}
+                </p>
+              )}
+            </div>
+
+            <div className="pickup-requests-section">
+              <div className="pickup-requests-heading">
+                <div>
+                  <h3>My Pickup Requests</h3>
+                  <p>Track your submitted requests and their status.</p>
+                </div>
+
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={() =>
+                    setPickupRefresh((value) => value + 1)
+                  }
+                  disabled={pickupLoading}
+                >
+                  ↻ Refresh
+                </button>
+              </div>
+
+              {pickupLoading ? (
+                <div className="empty-state">
+                  <p>Loading pickup requests...</p>
+                </div>
+              ) : pickupRequests.length === 0 ? (
+                <div className="empty-state">
+                  <div>🚛</div>
+                  <h3>No Pickup Requests Yet</h3>
+                  <p>Your submitted pickup requests will appear here.</p>
+                </div>
+              ) : (
+                <div className="pickup-request-list">
+                  {pickupRequests.map((request) => (
+                    <div
+                      className="pickup-request-card"
+                      key={request.id}
+                    >
+                      <div className="pickup-request-top">
+                        <div>
+                          <span className="pickup-request-type">
+                            ♻ {request.wasteType}
+                          </span>
+                          <h3>{request.address}</h3>
+                        </div>
+
+                        <span
+                          className={`pickup-status status-${request.status}`}
+                        >
+                          {request.status?.replace("_", " ") || "Pending"}
+                        </span>
+                      </div>
+
+                      <div className="pickup-request-details">
+                        <div>
+                          <span>📅 Date</span>
+                          <strong>{request.preferredDate || "Not set"}</strong>
+                        </div>
+
+                        <div>
+                          <span>🕒 Time Slot</span>
+                          <strong>{request.timeSlot || "Not set"}</strong>
+                        </div>
+
+                        <div>
+                          <span>🚛 Assigned Collector</span>
+                          <strong>
+                            {request.collectorName || "Not assigned yet"}
+                          </strong>
+                        </div>
+                      </div>
+
+                      {request.notes && (
+                        <p className="pickup-request-notes">
+                          <strong>Notes:</strong> {request.notes}
+                        </p>
+                      )}
+
+                      {request.status === "pending" && (
+                        <button
+                          type="button"
+                          className="pickup-cancel-btn"
+                          onClick={() => handleCancelPickup(request.id)}
+                        >
+                          Cancel Request
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
         )}
 
         {/* MY COLLECTIONS */}
@@ -2328,6 +2752,260 @@ function App() {
           font-size: 12px;
         }
 
+        /* PICKUP SCHEDULING STYLES */
+        .pickup-heading {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 16px;
+          margin-bottom: 22px;
+        }
+
+        .pickup-heading h2 {
+          margin: 12px 0 6px;
+        }
+
+        .pickup-heading p,
+        .pickup-form-card > p,
+        .pickup-requests-heading p {
+          color: #718096;
+          line-height: 1.6;
+        }
+
+        .pickup-heading-icon {
+          width: 65px;
+          height: 65px;
+          flex-shrink: 0;
+          display: grid;
+          place-items: center;
+          border-radius: 18px;
+          background: #e8f5eb;
+          font-size: 32px;
+        }
+
+        .pickup-info-strip {
+          display: flex;
+          gap: 12px;
+          align-items: center;
+          padding: 15px;
+          margin-bottom: 24px;
+          border-radius: 12px;
+          background: #f0f8f1;
+          color: #176b3a;
+        }
+
+        .pickup-info-strip p {
+          margin: 0;
+          line-height: 1.5;
+        }
+
+        .pickup-form-card {
+          padding: 22px;
+          border: 1px solid #e3eee3;
+          border-radius: 15px;
+          background: #fff;
+        }
+
+        .pickup-form-card h3 {
+          margin: 0 0 5px;
+        }
+
+        .pickup-form-card > p {
+          margin: 0 0 20px;
+        }
+
+        .pickup-form-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 17px;
+          margin-bottom: 20px;
+        }
+
+        .pickup-field {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+          min-width: 0;
+        }
+
+        .pickup-field label {
+          font-size: 13px;
+          font-weight: 700;
+          color: #334b39;
+        }
+
+        .pickup-field input,
+        .pickup-field select,
+        .pickup-field textarea {
+          width: 100%;
+          box-sizing: border-box;
+          padding: 12px 13px;
+          border: 1px solid #dce8de;
+          border-radius: 9px;
+          outline: none;
+          font: inherit;
+          color: #263b2d;
+          background: #fff;
+        }
+
+        .pickup-field input:focus,
+        .pickup-field select:focus,
+        .pickup-field textarea:focus {
+          border-color: #23834a;
+          box-shadow: 0 0 0 3px rgba(35, 131, 74, 0.1);
+        }
+
+        .pickup-field textarea {
+          resize: vertical;
+        }
+
+        .pickup-full {
+          grid-column: 1 / -1;
+        }
+
+        .pickup-error {
+          color: #c62828;
+          margin-top: 14px;
+        }
+
+        .pickup-success {
+          color: #176b3a;
+          margin-top: 14px;
+          font-weight: 700;
+        }
+
+        .pickup-requests-section {
+          margin-top: 32px;
+        }
+
+        .pickup-requests-heading {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 12px;
+          margin-bottom: 18px;
+        }
+
+        .pickup-requests-heading h3 {
+          margin: 0 0 5px;
+        }
+
+        .pickup-requests-heading p {
+          margin: 0;
+        }
+
+        .pickup-request-list {
+          display: grid;
+          gap: 15px;
+        }
+
+        .pickup-request-card {
+          padding: 19px;
+          border: 1px solid #e3eee3;
+          border-radius: 14px;
+          background: #fff;
+        }
+
+        .pickup-request-top {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          gap: 12px;
+          flex-wrap: wrap;
+        }
+
+        .pickup-request-type {
+          color: #23834a;
+          font-size: 12px;
+          font-weight: 700;
+        }
+
+        .pickup-request-top h3 {
+          margin: 7px 0;
+          font-size: 16px;
+          overflow-wrap: anywhere;
+        }
+
+        .pickup-status {
+          display: inline-block;
+          padding: 7px 11px;
+          border-radius: 20px;
+          background: #fff4dc;
+          color: #946200;
+          font-size: 12px;
+          font-weight: 700;
+          text-transform: capitalize;
+        }
+
+        .status-assigned {
+          background: #e8f1ff;
+          color: #245ca6;
+        }
+
+        .status-in_progress {
+          background: #f0eaff;
+          color: #6842a6;
+        }
+
+        .status-completed {
+          background: #e5f5e9;
+          color: #176b3a;
+        }
+
+        .status-cancelled {
+          background: #f1f1f1;
+          color: #666;
+        }
+
+        .pickup-request-details {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 14px;
+          padding: 16px 0;
+          margin-top: 10px;
+          border-top: 1px solid #edf1ed;
+          border-bottom: 1px solid #edf1ed;
+        }
+
+        .pickup-request-details div {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          min-width: 0;
+        }
+
+        .pickup-request-details span {
+          color: #718096;
+          font-size: 12px;
+        }
+
+        .pickup-request-details strong {
+          color: #263b2d;
+          font-size: 13px;
+          overflow-wrap: anywhere;
+        }
+
+        .pickup-request-notes {
+          color: #64748b;
+          font-size: 13px;
+          line-height: 1.5;
+        }
+
+        .pickup-cancel-btn {
+          border: 1px solid #efcaca;
+          border-radius: 8px;
+          padding: 9px 13px;
+          background: #fff5f5;
+          color: #b42318;
+          cursor: pointer;
+          font-weight: 700;
+        }
+
+        .pickup-cancel-btn:hover {
+          background: #ffe9e9;
+        }
+
         @media (max-width: 650px) {
           .topbar-actions {
             gap: 10px;
@@ -2352,6 +3030,15 @@ function App() {
           .monthly-report-stats,
           .monthly-comparison-grid {
             grid-template-columns: 1fr;
+          }
+
+          .pickup-form-grid,
+          .pickup-request-details {
+            grid-template-columns: 1fr;
+          }
+
+          .pickup-heading {
+            align-items: flex-start;
           }
         }
       `}</style>
