@@ -33,11 +33,22 @@ if (getApps().length === 0) {
 const adminDb = getFirestore();
 const app = express();
 
+const allowedOrigins = [
+  "http://localhost:5173",
+  "https://eco-scan-clgg.vercel.app"
+];
+
 app.use(cors({
-  origin: [
-    "http://localhost:5173",
-    "https://eco-scan-clgg.vercel.app"
-  ]
+  origin: function (origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(new Error("Origin not allowed by CORS"));
+  },
+  methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  credentials: false
 }));
 
 app.use(express.json());
