@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useRef } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import {
@@ -453,7 +452,7 @@ function App() {
         const token = await currentUser.getIdToken();
 
         const response = await fetch(
-          "http://localhost:5000/api/collector/pending",
+          "https://eco-scan-clg.onrender.com/api/collector/pending",
           {
             headers: {
               Authorization: `Bearer ${token}`
@@ -505,7 +504,7 @@ function App() {
         const token = await currentUser.getIdToken();
 
         const response = await fetch(
-          "http://localhost:5000/api/admin/dashboard",
+          "https://eco-scan-clg.onrender.com/api/admin/dashboard",
           {
             headers: {
               Authorization: `Bearer ${token}`
@@ -615,7 +614,7 @@ function App() {
         const token = await currentUser.getIdToken();
 
         const response = await fetch(
-          "http://localhost:5000/api/leaderboard",
+          "https://eco-scan-clg.onrender.com/api/leaderboard",
           {
             headers: {
               Authorization: `Bearer ${token}`
@@ -685,7 +684,7 @@ function App() {
         const token = await currentUser.getIdToken();
 
         const response = await fetch(
-          "http://localhost:5000/api/pickups/my",
+          "https://eco-scan-clg.onrender.com/api/pickups/my",
           {
             headers: {
               Authorization: `Bearer ${token}`
@@ -832,7 +831,7 @@ function App() {
       const token = await currentUser.getIdToken();
 
       const response = await fetch(
-        "http://localhost:5000/api/pickups",
+        "https://eco-scan-clg.onrender.com/api/pickups",
         {
           method: "POST",
           headers: {
@@ -880,7 +879,7 @@ function App() {
       const token = await currentUser.getIdToken();
 
       const response = await fetch(
-        `http://localhost:5000/api/pickups/${requestId}/cancel`,
+        `https://eco-scan-clg.onrender.com/api/pickups/${requestId}/cancel`,
         {
           method: "PATCH",
           headers: {
@@ -1001,7 +1000,7 @@ function App() {
       formData.append("image", selectedImage);
 
       const response = await fetch(
-        "http://localhost:5000/api/classify-waste",
+        "https://eco-scan-clg.onrender.com/api/classify-waste",
         {
           method: "POST",
           body: formData
