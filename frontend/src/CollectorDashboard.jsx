@@ -5,7 +5,7 @@ import { Html5Qrcode } from "html5-qrcode";
 import { auth } from "./firebase";
 import "./CollectorDashboard.css";
 
-const API = "http://localhost:5000";
+const API = "https://eco-scan-clg.onrender.com";
 
 function CollectorDashboard() {
   const [activeTab, setActiveTab] = useState("Dashboard");

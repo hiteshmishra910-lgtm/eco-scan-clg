@@ -21,7 +21,8 @@ function Auth({ onLogin }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const API = "http://localhost:5000";
+const API = "https://eco-scan-clg.onrender.com";
+
 
   const roles = [
     {

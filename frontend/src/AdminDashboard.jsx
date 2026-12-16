@@ -4,7 +4,7 @@ import { signOut } from "firebase/auth";
 import { auth } from "./firebase";
 import "./AdminDashboard.css";
 
-const API = "http://localhost:5000";
+const API = "https://eco-scan-clg.onrender.com";
 
 function AdminDashboard({ currentUser, onLogout }) {
   const [dashboard, setDashboard] = useState(null);

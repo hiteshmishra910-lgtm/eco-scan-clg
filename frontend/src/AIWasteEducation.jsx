@@ -209,7 +209,7 @@ function AIWasteEducation({ currentUser }) {
       const token = await currentUser.getIdToken();
 
       const response = await fetch(
-        "http://localhost:5000/api/ai-education",
+       "https://eco-scan-clg.onrender.com/api/ai-education"
         {
           method: "POST",
           headers: {
